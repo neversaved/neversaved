@@ -111,7 +111,9 @@ test('info pages, code fingerprints and integrity locks are served', async () =>
   assert.match(csp, /media-src blob:/);
   assert.match(csp, /script-src 'self'/);
   assert.doesNotMatch(csp, /unsafe-inline/);
-  assert.match(home.headers.get('permissions-policy'), /camera=\(\).*microphone=\(self\).*geolocation=\(\)/);
+  assert.match(home.headers.get('permissions-policy'), /camera=\(self\).*microphone=\(self\).*geolocation=\(\)/);
+  assert.match(html, /name="ns-jsqr" content="sha384-[A-Za-z0-9+/=]+"/, 'QR decoder lock is in the page');
+  assert.strictEqual((await fetch(`${ORIGIN}/jsqr.js`)).status, 200);
 
   for (const asset of ['/manifest.webmanifest', '/sw.js', '/icon-192.png', '/qr.js']) {
     assert.strictEqual((await fetch(ORIGIN + asset)).status, 200, asset);

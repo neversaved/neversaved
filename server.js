@@ -473,6 +473,7 @@ const STATIC = {
   '/mode.js': ['mode.js', 'text/javascript; charset=utf-8'],
   '/i18n.js': ['i18n.js', 'text/javascript; charset=utf-8'],
   '/qr.js': ['qr.js', 'text/javascript; charset=utf-8'],
+  '/jsqr.js': ['jsqr.js', 'text/javascript; charset=utf-8'], // QR decoder (jsQR, Apache-2.0), loaded only to scan
   '/pages.css': ['pages.css', 'text/css; charset=utf-8'],
   '/sw.js': ['sw.js', 'text/javascript; charset=utf-8'],
   '/manifest.webmanifest': ['manifest.webmanifest', 'application/manifest+json'],
@@ -499,7 +500,7 @@ function readPublic(file) {
 // ---------------------------------------------------------------- code fingerprints (/verify) + integrity locks
 // Every script and stylesheet tag gets an integrity hash, so the browser refuses a file that was altered.
 // /verify lists the SHA-256 of each file and one short "release code" anyone can compare with the published source.
-const LOCKED = ['mode.js', 'i18n.js', 'qr.js', 'app.js', 'style.css', 'pages.css'];
+const LOCKED = ['mode.js', 'i18n.js', 'qr.js', 'app.js', 'style.css', 'pages.css', 'jsqr.js'];
 const PAGES = { '/how': 'how.html', '/transparency': 'transparency.html' };
 let fingerprintCache = null;
 function fingerprints() {
@@ -519,7 +520,10 @@ function fingerprints() {
 }
 function lockAssets(html) {
   const { sri } = fingerprints();
-  return html.replace(/(<(?:script src|link rel="stylesheet" href)="\/([a-z0-9.]+)")/g, (m, tag, file) => (sri[file] ? `${tag} integrity="${sri[file]}"` : m));
+  return html
+    .replace(/(<(?:script src|link rel="stylesheet" href)="\/([a-z0-9.]+)")/g, (m, tag, file) => (sri[file] ? `${tag} integrity="${sri[file]}"` : m))
+    // The QR decoder is loaded on demand; the page carries its lock so the browser still checks it.
+    .replace('{{SRI_JSQR}}', sri['jsqr.js'] || '');
 }
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 function verifyPage() {
@@ -565,8 +569,8 @@ function securityHeaders(res) {
   res.setHeader('X-Frame-Options', 'DENY');
   res.setHeader('Cross-Origin-Opener-Policy', 'same-origin');
   res.setHeader('Cross-Origin-Resource-Policy', 'same-origin');
-  // Microphone only for voice notes on this site; camera and location are never available.
-  res.setHeader('Permissions-Policy', 'camera=(), microphone=(self), geolocation=(), interest-cohort=()');
+  // Microphone (voice notes) and camera (QR scanning) only for this site, only when asked; location never.
+  res.setHeader('Permissions-Policy', 'camera=(self), microphone=(self), geolocation=(), interest-cohort=()');
   res.setHeader('Cache-Control', 'no-store');
   if (PUBLIC_ORIGIN.startsWith('https://')) {
     res.setHeader('Strict-Transport-Security', 'max-age=63072000; includeSubDomains');

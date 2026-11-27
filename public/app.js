@@ -488,6 +488,134 @@
 
   $('#btn-enter').addEventListener('click', () => connect({ type: 'join', owner: state.s.o }));
 
+  // ------------------------------------------------------------ scan a QR code to join
+  // The camera picture is read on this device only (never sent, never saved), and the camera turns off as soon
+  // as a code is found or the scanner closes. Only a real NeverSaved invite for THIS site is ever opened.
+  const scanner = $('#scanner');
+  const scanVideo = $('#scan-video');
+  const scanNote = $('#scan-note');
+  const tq = (k, en) => (window.NSI18N ? window.NSI18N.t(k, en) : en);
+  const NO_CAMERA = () => tq('scan.noCamera', 'This browser can’t use the camera here. Open your phone’s camera app and point it at the QR code instead.');
+  let scan = null; // { stream, timer, detector, canvas }
+  $('#btn-scan').addEventListener('click', startScan);
+  $('#scan-close').addEventListener('click', () => stopScan());
+  document.addEventListener('visibilitychange', () => { if (document.hidden) stopScan(); });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && scan) stopScan(); });
+
+  // A NeverSaved invite looks like https://<this site>/j/<invite code>#<room key>. Anything else is refused.
+  function inviteFrom(text) {
+    try {
+      const u = new URL(String(text).trim());
+      if (u.origin !== location.origin) return null;
+      if (!/^\/j\/[A-Za-z0-9_-]{32,128}$/.test(u.pathname)) return null;
+      if (!/^#[A-Za-z0-9_-]{43}$/.test(u.hash)) return null;
+      return u.pathname + u.hash;
+    } catch { return null; }
+  }
+
+  function scanError(msg) {
+    const el = $('#create-err');
+    el.textContent = msg;
+    el.hidden = false;
+  }
+
+  async function startScan() {
+    if (scan) return;
+    $('#create-err').hidden = true;
+    if (!window.isSecureContext || !navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) return scanError(NO_CAMERA());
+    let stream;
+    try {
+      stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' } }, audio: false });
+    } catch (e) {
+      return scanError(e && e.name === 'NotAllowedError'
+        ? tq('scan.denied', 'Camera access is blocked. Allow it for this site, or use your phone’s camera app instead.')
+        : NO_CAMERA());
+    }
+    scan = { stream, timer: null, detector: null, canvas: document.createElement('canvas') };
+    scanVideo.srcObject = stream;
+    scanner.classList.remove('found');
+    scanNote.classList.remove('warn');
+    scanNote.textContent = tq('scan.note', 'Camera stays on this phone · nothing is saved');
+    scanner.hidden = false;
+    try { await scanVideo.play(); } catch { /* autoplay attribute covers it */ }
+    // Use the phone's own QR reader if it has one (Android/Chrome); otherwise the bundled jsQR decoder.
+    if ('BarcodeDetector' in window) {
+      try {
+        const formats = await window.BarcodeDetector.getSupportedFormats();
+        if (scan && formats.includes('qr_code')) scan.detector = new window.BarcodeDetector({ formats: ['qr_code'] });
+      } catch { /* fall back to jsQR */ }
+    }
+    if (!scan) return; // closed while starting
+    if (!scan.detector) {
+      try { await loadDecoder(); } catch { stopScan(); return scanError(NO_CAMERA()); }
+    }
+    tick();
+  }
+
+  // jsQR is only downloaded when someone actually scans. The page carries its integrity lock, so the browser
+  // refuses the file if it was altered in any way.
+  let decoderLoading = null;
+  function loadDecoder() {
+    if (window.jsQR) return Promise.resolve();
+    if (decoderLoading) return decoderLoading;
+    decoderLoading = new Promise((resolve, reject) => {
+      const s = document.createElement('script');
+      const lock = document.querySelector('meta[name="ns-jsqr"]');
+      if (lock && /^sha384-[A-Za-z0-9+/=]+$/.test(lock.content)) s.integrity = lock.content;
+      s.src = '/jsqr.js';
+      s.onload = () => (window.jsQR ? resolve() : reject(new Error('decoder')));
+      s.onerror = () => { decoderLoading = null; reject(new Error('decoder')); };
+      document.head.appendChild(s);
+    });
+    return decoderLoading;
+  }
+
+  async function tick() {
+    if (!scan) return;
+    let text = null;
+    try {
+      if (scanVideo.readyState >= 2 && scanVideo.videoWidth) {
+        if (scan.detector) {
+          const codes = await scan.detector.detect(scanVideo);
+          if (codes && codes[0]) text = codes[0].rawValue;
+        } else if (window.jsQR) {
+          const vw = scanVideo.videoWidth, vh = scanVideo.videoHeight;
+          const k = Math.min(1, 720 / Math.max(vw, vh));
+          const w = Math.round(vw * k), h = Math.round(vh * k), c = scan.canvas;
+          if (c.width !== w) c.width = w;
+          if (c.height !== h) c.height = h;
+          const ctx = c.getContext('2d', { willReadFrequently: true });
+          ctx.drawImage(scanVideo, 0, 0, w, h);
+          const r = window.jsQR(ctx.getImageData(0, 0, w, h).data, w, h, { inversionAttempts: 'attemptBoth' });
+          if (r) text = r.data;
+        }
+      }
+    } catch { /* a bad frame: try the next one */ }
+    if (!scan) return;
+    if (text) {
+      const path = inviteFrom(text);
+      if (path) {
+        scanner.classList.add('found');
+        stopScan();
+        location.assign(path); // same site: opens the normal Join screen
+        return;
+      }
+      scanNote.classList.add('warn');
+      scanNote.textContent = tq('scan.notInvite', 'That’s not a NeverSaved invite. Only NeverSaved codes can be opened here.');
+    }
+    scan.timer = setTimeout(tick, 180);
+  }
+
+  function stopScan() {
+    if (!scan) return;
+    clearTimeout(scan.timer);
+    scan.stream.getTracks().forEach((t) => t.stop()); // camera off straight away
+    scan.canvas.width = scan.canvas.height = 0;
+    scan = null;
+    scanVideo.srcObject = null;
+    scanner.hidden = true;
+  }
+
   // ------------------------------------------------------------ join
   $('#btn-join').addEventListener('click', () => {
     $('#btn-join').disabled = true;

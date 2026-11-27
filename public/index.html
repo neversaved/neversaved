@@ -8,6 +8,7 @@
 <meta name="color-scheme" content="light dark">
 <meta name="theme-color" content="#fafafa" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#0e0e10" media="(prefers-color-scheme: dark)">
+<meta name="ns-jsqr" content="{{SRI_JSQR}}">
 <title data-i18n="meta.title">NeverSaved · Let's chat</title>
 <meta name="description" content="Anonymous, end-to-end encrypted chat. Nothing is saved.">
 <meta property="og:type" content="website">
@@ -106,15 +107,27 @@
         <legend class="label" data-i18n="c.life">Room self-destructs after</legend>
         <div class="seg">
           <label><input type="radio" name="life" value="15"><span data-i18n="life.15">15m</span></label>
-          <label><input type="radio" name="life" value="60"><span data-i18n="life.60">1h</span></label>
+          <label><input type="radio" name="life" value="60" checked><span data-i18n="life.60">1h</span></label>
           <label><input type="radio" name="life" value="360"><span data-i18n="life.360">6h</span></label>
-          <label><input type="radio" name="life" value="0" checked><span data-i18n="life.0">24h max</span></label>
+          <label><input type="radio" name="life" value="0"><span data-i18n="life.0">24h max</span></label>
         </div>
       </fieldset>
 
       <label class="check"><input type="checkbox" id="approve"><span><span data-i18n="c.approve">Ask me before anyone joins</span><small data-i18n="c.approve.s">You'll see each knock and choose Allow or Deny.</small></span></label>
 
-      <button class="primary" type="submit" id="btn-create" data-i18n="c.gen">Generate key</button>
+      <div class="start-tiles">
+        <button class="tile tile-main" type="submit" id="btn-create">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="8" cy="15" r="4"/><path d="M11 12l9-9M17 6l3 3M15 8l2 2"/></svg>
+          <span class="tile-title" data-i18n="c.open">Open a room</span>
+          <span class="tile-sub" data-i18n="c.openSub">Generate a key</span>
+        </button>
+        <button class="tile" type="button" id="btn-scan">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><path d="M14 14h3v3M21 14v.01M17 21h4v-4M14 18v3"/></svg>
+          <span class="tile-title" data-i18n="c.join">Join a room</span>
+          <span class="tile-sub" data-i18n="c.joinSub">Scan a QR code</span>
+        </button>
+      </div>
+      <p class="tile-trust"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg><span data-i18n="c.scanTrust">Camera stays on your phone · only real NeverSaved invites</span></p>
       <p class="err" id="create-err" hidden></p>
     </form>
 
@@ -223,6 +236,18 @@
   </section>
 </main>
 
+<!-- QR scanner: camera frames are read on this device only, never sent or saved. -->
+<div id="scanner" class="scanner" role="dialog" aria-modal="true" aria-labelledby="scan-title" hidden>
+  <video id="scan-video" muted playsinline autoplay></video>
+  <div class="scan-frame" aria-hidden="true"></div>
+  <button type="button" class="scan-close" id="scan-close" aria-label="Close scanner" data-i18n-aria="scan.close">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>
+  </button>
+  <div class="scan-text">
+    <p id="scan-title" data-i18n="scan.title">Point at a NeverSaved QR code</p>
+    <p class="scan-note" id="scan-note" data-i18n="scan.note">Camera stays on this phone · nothing is saved</p>
+  </div>
+</div>
 <div id="shield" class="shield" hidden>
   <div>
     <svg class="spark" viewBox="0 0 24 24" aria-hidden="true"><use href="#ns-logo"/></svg>

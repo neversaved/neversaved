@@ -83,3 +83,7 @@ Found a problem? Please see [SECURITY.md](SECURITY.md) and report it privately.
 NeverSaved is free software under the **GNU Affero General Public License v3.0** (see `LICENSE`).
 You may use, study, change and share it. If you run a modified version as a public service,
 you must publish your changes under the same license.
+
+### Third-party code
+
+- **jsQR 1.4.0** (Apache-2.0), unmodified, served as `public/jsqr.js`. It's only loaded when someone scans a QR code on a device without a built-in QR reader. License: `third_party/jsqr/LICENSE`.

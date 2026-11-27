@@ -8,7 +8,7 @@ const crypto = require('crypto');
 const root = path.join(__dirname, '..');
 const pub = (f) => path.join(root, 'public', f);
 // Must match server.js: [...LOCKED, 'index.html', 'how.html', 'transparency.html'] then server.js, in this order.
-const names = ['mode.js', 'i18n.js', 'qr.js', 'app.js', 'style.css', 'pages.css', 'index.html', 'how.html', 'transparency.html'];
+const names = ['mode.js', 'i18n.js', 'qr.js', 'app.js', 'style.css', 'pages.css', 'jsqr.js', 'index.html', 'how.html', 'transparency.html'];
 const files = [];
 for (const f of names) {
   if (!fs.existsSync(pub(f))) continue;
