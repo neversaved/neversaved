@@ -486,19 +486,26 @@ dialog p { margin: 0 0 14px; color: var(--dim); }
 [data-theme="ghost"][data-mode="dark"] dialog::backdrop { background: rgba(0,0,0,0.55); }
 
 /* =====================================================================
-   Language: toggle button, Arabic type, and right-to-left (dir="rtl" is set on <html> by i18n.js)
+   Language: picker, Arabic/Hebrew type, and right-to-left (dir="rtl" is set on <html> by i18n.js)
    ===================================================================== */
 html[data-i18n-wait] body { visibility: hidden; } /* no flash of English before the Arabic text is in */
-:root { --ar: "Segoe UI", "Noto Sans Arabic", "Geeza Pro", Tahoma, "Arabic Typesetting", sans-serif; }
+:root { --he: "Segoe UI", "Noto Sans Hebrew", "Arial Hebrew", Arial, sans-serif; --ar: "Segoe UI", "Noto Sans Arabic", "Geeza Pro", Tahoma, "Arabic Typesetting", sans-serif; }
 
-button.lang-toggle {
-  display: inline-flex; margin-inline-start: auto; flex: none;
-  min-width: 38px; height: 38px; padding: 0 10px; border-radius: 999px;
-  color: var(--dim); font-size: 14px; font-weight: 600; letter-spacing: 0; line-height: 1;
+select.lang-select {
+  appearance: none; -webkit-appearance: none; flex: none; margin-inline-start: auto; cursor: pointer;
+  font: inherit; font-size: 14px; font-weight: 600; line-height: 1; letter-spacing: 0; color: var(--dim);
+  height: 38px; min-width: 38px; padding: 0 30px 0 14px; border-radius: 999px;
+  background-color: var(--panel); border: 1px solid var(--line-2);
+  background-image: linear-gradient(45deg, transparent 50%, currentColor 50%), linear-gradient(135deg, currentColor 50%, transparent 50%);
+  background-position: calc(100% - 15px) 16px, calc(100% - 10px) 16px; background-size: 5px 5px, 5px 5px; background-repeat: no-repeat;
+  transition: border-color .15s, color .15s, box-shadow .15s;
 }
-button.lang-toggle:hover { color: var(--text); }
-.tag ~ button.lang-toggle { margin-inline-start: 12px; }
-.mode-toggle:not([hidden]) ~ button.lang-toggle { margin-inline-start: 0; }
+[dir="rtl"] select.lang-select { padding: 0 14px 0 30px; background-position: 15px 16px, 10px 16px; }
+select.lang-select:hover { color: var(--text); border-color: var(--accent-dim); }
+select.lang-select:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+select.lang-select option { color: var(--text); background: var(--bg-2); }
+.tag ~ select.lang-select { margin-inline-start: 12px; }
+.mode-toggle:not([hidden]) ~ select.lang-select { margin-inline-start: 0; }
 .mode-toggle:not([hidden]) { margin-inline-start: auto; }
 
 /* things that must stay left-to-right inside Arabic text: links, codes, fingerprints, hashes, timers */
@@ -524,17 +531,18 @@ button.lang-toggle:hover { color: var(--text); }
 [dir="rtl"] .composer textarea { text-align: start; }
 [dir="rtl"] .doc .diagram svg { direction: ltr; } /* the picture keeps its left-to-right flow */
 
-/* Arabic: a proper Arabic font first, a little more line height, and no letter-spacing (it breaks the joined letters) */
-html[lang="ar"] body, html[lang="ar"] button, html[lang="ar"] textarea, html[lang="ar"] dialog { font-family: var(--ar); }
-html[lang="ar"] body { line-height: 1.75; }
-html[lang="ar"] h1 { line-height: 1.4; letter-spacing: 0; }
-html[lang="ar"][data-theme="ghost"] body { line-height: 1.75; }
-html[lang="ar"] .doc h2, html[lang="ar"] .doc .promise, html[lang="ar"] .doc .diagram .lbl, html[lang="ar"] .doc .diagram .sub { font-family: var(--ar); }
-html[lang="ar"] .doc p, html[lang="ar"] .doc li { line-height: 1.85; }
-html[lang="ar"] .body, html[lang="ar"][data-theme="ghost"] .body { line-height: 1.7; }
-html[lang="ar"] code, html[lang="ar"] .linkbox, html[lang="ar"] .hash { font-family: var(--mono); }
-html[lang="ar"] *:not(.wordmark):not(.fp):not(.fp *) { letter-spacing: normal !important; text-transform: none !important; }
-html[lang="ar"] .wordmark { letter-spacing: -0.01em; }
+html[lang="he"] { --ar: var(--he); } /* Hebrew reuses the Arabic rules below with its own font stack */
+/* Arabic and Hebrew: a proper Arabic font first, a little more line height, and no letter-spacing (it breaks the joined letters) */
+html:is([lang="ar"], [lang="he"]) body, html:is([lang="ar"], [lang="he"]) button, html:is([lang="ar"], [lang="he"]) textarea, html:is([lang="ar"], [lang="he"]) dialog { font-family: var(--ar); }
+html:is([lang="ar"], [lang="he"]) body { line-height: 1.75; }
+html:is([lang="ar"], [lang="he"]) h1 { line-height: 1.4; letter-spacing: 0; }
+html:is([lang="ar"], [lang="he"])[data-theme="ghost"] body { line-height: 1.75; }
+html:is([lang="ar"], [lang="he"]) .doc h2, html:is([lang="ar"], [lang="he"]) .doc .promise, html:is([lang="ar"], [lang="he"]) .doc .diagram .lbl, html:is([lang="ar"], [lang="he"]) .doc .diagram .sub { font-family: var(--ar); }
+html:is([lang="ar"], [lang="he"]) .doc p, html:is([lang="ar"], [lang="he"]) .doc li { line-height: 1.85; }
+html:is([lang="ar"], [lang="he"]) .body, html:is([lang="ar"], [lang="he"])[data-theme="ghost"] .body { line-height: 1.7; }
+html:is([lang="ar"], [lang="he"]) code, html:is([lang="ar"], [lang="he"]) .linkbox, html:is([lang="ar"], [lang="he"]) .hash { font-family: var(--mono); }
+html:is([lang="ar"], [lang="he"]) *:not(.wordmark):not(.fp):not(.fp *) { letter-spacing: normal !important; text-transform: none !important; }
+html:is([lang="ar"], [lang="he"]) .wordmark { letter-spacing: -0.01em; }
 
 /* =====================================================================
    Phones & small screens (kept last so it wins over everything above)
