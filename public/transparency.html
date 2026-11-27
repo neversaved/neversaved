@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="en" data-theme="ghost">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="referrer" content="no-referrer">
+<meta name="robots" content="noindex, nofollow, noarchive">
+<meta name="color-scheme" content="light dark">
+<title data-i18n="tr.t">NeverSaved · Transparency</title>
+<meta name="description" content="What data NeverSaved holds, how to verify the code, and our warrant canary.">
+<link rel="icon" href="/icon.svg" type="image/svg+xml">
+<script src="/mode.js"></script>
+<script src="/i18n.js"></script>
+<link rel="stylesheet" href="/style.css">
+<link rel="stylesheet" href="/pages.css">
+</head>
+<body>
+<svg class="sprite" aria-hidden="true" focusable="false">
+  <defs>
+    <mask id="ns-cut" maskUnits="userSpaceOnUse" x="0" y="0" width="24" height="24">
+      <rect width="24" height="24" fill="#fff"/>
+      <path d="M3.5 20.5 20.5 3.5" stroke="#000" stroke-width="4.4" stroke-linecap="round"/>
+    </mask>
+  </defs>
+  <symbol id="ns-logo" viewBox="0 0 24 24">
+    <g mask="url(#ns-cut)" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M2 12Q12 0 22 12Q12 24 2 12Z"/>
+      <circle cx="12" cy="12" r="3.6"/>
+      <path d="M12 9.4 12.7 11.3 14.6 12 12.7 12.7 12 14.6 11.3 12.7 9.4 12 11.3 11.3Z" fill="currentColor" stroke="none"/>
+    </g>
+    <path d="M3.5 20.5 20.5 3.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
+  </symbol>
+</svg>
+<div class="grain" aria-hidden="true"></div>
+<main id="app">
+  <header class="brand">
+    <svg class="spark" viewBox="0 0 24 24" aria-hidden="true"><use href="#ns-logo"/></svg>
+    <span class="wordmark">NeverSaved</span>
+    <button type="button" class="lang-toggle" id="lang-toggle" data-lang-toggle aria-label="Switch to Arabic">ع</button>
+  </header>
+  <article class="doc">
+    <h1 data-i18n="tr.title">Transparency</h1>
+    <p class="lede" data-i18n="tr.intro">What exists, how to check it, and what we'd tell you if that changed.</p>
+
+    <h2 data-i18n="tr.data.h">What data exists</h2>
+    <p data-i18n="tr.data.p1">None is stored. There are no accounts. The server keeps rooms in memory only, writes nothing to disk, and keeps no logs of IP addresses, names or messages.</p>
+    <p data-i18n="tr.data.p2">What the server relays is scrambled data it can't read. Rooms are wiped 5 minutes after the last person leaves, after 24 hours at most, or instantly when the host destroys them.</p>
+
+    <h2 data-i18n="tr.verify.h">How to verify the code</h2>
+    <p><span data-i18n="tr.verify.p1">NeverSaved is a web app, so you trust the code we serve. The fingerprint of that code is published on the</span> <a href="/verify" data-i18n="tr.verify.p2">verify page</a><span data-i18n="tr.verify.p3">, so you can check that what your browser runs is what we published.</span></p>
+
+    <h2 data-i18n="tr.canary.h">Warrant canary</h2>
+    <p data-i18n="tr.canary.what">A canary is a statement we promise to republish on a schedule. If a government forces a service to hand over data and forbids it from saying so, the service can't truthfully keep the statement up. So if it goes missing or stops being updated, that is your signal.</p>
+    <div class="template">
+      <span class="flag" data-i18n="tr.canary.flag">Template — not active until the owner fills in and dates this statement</span>
+      <p data-i18n="tr.canary.s1">As of [DATE], NeverSaved has not received any national security letters, gag orders, or warrants for user data.</p>
+      <p data-i18n="tr.canary.s2">This statement will be updated by [NEXT UPDATE DATE].</p>
+      <p data-i18n="tr.canary.s3">If it is not updated by then, assume it no longer holds.</p>
+    </div>
+
+    <nav class="nav" aria-label="More">
+      <a href="/verify" data-i18n="tr.nav.verify">Verify the code</a>
+      <a href="/how" data-i18n="tr.nav.how">How it works</a>
+      <a href="/" data-i18n="tr.nav.home">Back to NeverSaved</a>
+    </nav>
+  </article>
+</main>
+</body>
+</html>

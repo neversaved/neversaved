@@ -1,0 +1,19 @@
+{
+  "name": "neversaved",
+  "version": "1.0.0",
+  "private": true,
+  "license": "AGPL-3.0-only",
+  "description": "Anonymous, end-to-end encrypted, ephemeral chat rooms. Nothing is saved.",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "test": "node --test test/server.test.js test/qr.test.js",
+    "fingerprint": "node tools/fingerprint.js"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "dependencies": {
+    "ws": "^8.18.0"
+  }
+}

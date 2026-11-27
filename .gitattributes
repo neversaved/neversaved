@@ -1,0 +1,3 @@
+# Keep every file byte-identical on all systems, so `npm run fingerprint` matches /verify everywhere.
+* text=auto eol=lf
+*.png binary

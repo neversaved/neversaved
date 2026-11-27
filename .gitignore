@@ -1,0 +1,17 @@
+# Never publish these
+*.pdf
+*.tgz
+.env
+.env.*
+*.pem
+*.key
+id_*
+stats.env
+
+# Local tooling and dependencies
+node_modules/
+.claude/
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

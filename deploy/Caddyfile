@@ -1,0 +1,10 @@
+# Caddy gets and renews the HTTPS certificate automatically.
+# No "log" directive on purpose: Caddy keeps no access logs unless told to.
+__DOMAIN__ {
+	reverse_proxy 127.0.0.1:8080
+	header -Server
+}
+
+www.__DOMAIN__ {
+	redir https://__DOMAIN__{uri} permanent
+}

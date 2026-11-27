@@ -1,0 +1,48 @@
+[Unit]
+Description=NeverSaved - anonymous ephemeral chat
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=neversaved
+Group=neversaved
+WorkingDirectory=/opt/neversaved
+Environment=NODE_ENV=production
+Environment=HOST=127.0.0.1
+Environment=PORT=8080
+Environment=PUBLIC_ORIGIN=https://__DOMAIN__
+Environment=TRUST_PROXY=1
+# Holds STATS_PATH (the secret counter page). Created once by setup.sh, readable by root only.
+EnvironmentFile=-/etc/neversaved/stats.env
+ExecStart=/usr/bin/node /opt/neversaved/server.js
+Restart=on-failure
+RestartSec=2
+
+# Privacy: no stdout logging, no core dumps (a core dump would write memory to disk).
+StandardOutput=null
+StandardError=journal
+LimitCORE=0
+
+# Sandboxing
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+PrivateDevices=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectKernelLogs=true
+ProtectControlGroups=true
+ProtectClock=true
+ProtectHostname=true
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+RestrictNamespaces=true
+RestrictRealtime=true
+RestrictSUIDSGID=true
+LockPersonality=true
+CapabilityBoundingSet=
+MemoryMax=512M
+
+[Install]
+WantedBy=multi-user.target

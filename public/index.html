@@ -1,0 +1,244 @@
+<!doctype html>
+<html lang="en" data-theme="ghost">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+<meta name="referrer" content="no-referrer">
+<meta name="robots" content="noindex, nofollow, noarchive">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#fafafa" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0e0e10" media="(prefers-color-scheme: dark)">
+<title data-i18n="meta.title">NeverSaved · Let's chat</title>
+<meta name="description" content="Anonymous, end-to-end encrypted chat. Nothing is saved.">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="NeverSaved">
+<meta property="og:title" content="Let's chat">
+<meta property="og:description" content="Anonymous · end-to-end encrypted · never saved">
+<meta property="og:image" content="{{ORIGIN}}/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="NeverSaved — Let's chat">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="/icon.svg" type="image/svg+xml">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="NeverSaved">
+<script src="/mode.js"></script>
+<script src="/i18n.js"></script>
+<link rel="stylesheet" href="/style.css">
+<script src="/qr.js" defer></script>
+<script src="/app.js" defer></script>
+</head>
+<body>
+<!-- Logo: an open eye with a star pupil, crossed out ("we don't watch"). Defined once, reused via <use>. -->
+<svg class="sprite" aria-hidden="true" focusable="false">
+  <defs>
+    <mask id="ns-cut" maskUnits="userSpaceOnUse" x="0" y="0" width="24" height="24">
+      <rect width="24" height="24" fill="#fff"/>
+      <path d="M3.5 20.5 20.5 3.5" stroke="#000" stroke-width="4.4" stroke-linecap="round"/>
+    </mask>
+  </defs>
+  <symbol id="ns-logo" viewBox="0 0 24 24">
+    <g mask="url(#ns-cut)" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M2 12Q12 0 22 12Q12 24 2 12Z"/>
+      <circle cx="12" cy="12" r="3.6"/>
+      <path d="M12 9.4 12.7 11.3 14.6 12 12.7 12.7 12 14.6 11.3 12.7 9.4 12 11.3 11.3Z" fill="currentColor" stroke="none"/>
+    </g>
+    <path d="M3.5 20.5 20.5 3.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
+  </symbol>
+</svg>
+<div class="grain" aria-hidden="true"></div>
+
+<main id="app">
+  <header class="brand">
+    <svg class="spark" viewBox="0 0 24 24" aria-hidden="true"><use href="#ns-logo"/></svg>
+    <span class="wordmark">NeverSaved</span>
+    <span class="tag" data-i18n="hdr.tag">e2e · anonymous · ephemeral</span>
+    <button type="button" class="mode-toggle" id="mode-toggle" aria-label="Switch to dark mode" hidden>
+      <svg class="i-moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>
+      <svg class="i-sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>
+    </button>
+    <button type="button" class="lang-toggle" id="lang-toggle" data-lang-toggle aria-label="Switch to Arabic">ع</button>
+  </header>
+
+  <noscript><p class="err">NeverSaved encrypts in your browser, so it needs JavaScript.</p></noscript>
+
+  <!-- ============ create ============ -->
+  <section id="v-create" class="view" hidden>
+    <p class="kicker"><span aria-hidden="true">// </span><span data-i18n="c.kicker">new room</span></p>
+    <h1 class="scramble">Private conversations that disappear.</h1>
+    <p class="pulse" id="pulse" hidden><span class="dot" aria-hidden="true"></span><span><b id="pulse-n"></b> <span data-i18n="pulse.t">people talking right now · nothing saved</span></span></p>
+    <p class="lede" data-i18n="c.lede">No accounts. No logs. Messages are locked in your browser before they leave. The server only ever relays noise, and when the room ends, it's gone.</p>
+
+    <form id="create-form" class="card">
+      <div class="field">
+        <span class="label" id="seats-label" data-i18n="c.invites">Invites</span>
+        <div class="stepper" role="group" aria-labelledby="seats-label">
+          <button type="button" data-step="-1" aria-label="Fewer invites" data-i18n-aria="c.fewer">−</button>
+          <output id="seats-out" aria-live="polite">3</output>
+          <button type="button" data-step="1" aria-label="More invites" data-i18n-aria="c.more">+</button>
+        </div>
+        <small data-i18n="c.invites.s">Each join burns one, even the same person twice. Leaving doesn't give it back.</small>
+      </div>
+
+      <fieldset class="field">
+        <legend class="label" data-i18n="c.ttl">Messages vanish after</legend>
+        <div class="seg">
+          <label><input type="radio" name="ttl" value="30"><span data-i18n="ttl.30">30s</span></label>
+          <label><input type="radio" name="ttl" value="60" checked><span data-i18n="ttl.60">1m</span></label>
+          <label><input type="radio" name="ttl" value="300"><span data-i18n="ttl.300">5m</span></label>
+          <label><input type="radio" name="ttl" value="0"><span data-i18n="ttl.0">Room end</span></label>
+        </div>
+      </fieldset>
+
+      <fieldset class="field">
+        <legend class="label" data-i18n="c.links">Invite links</legend>
+        <div class="seg">
+          <label><input type="radio" name="mode" value="shared" checked><span data-i18n="c.shared">One shared link</span></label>
+          <label><input type="radio" name="mode" value="single"><span data-i18n="c.single">One per person</span></label>
+        </div>
+        <small id="mode-hint">One link for everyone. Each join uses one invite.</small>
+      </fieldset>
+
+      <fieldset class="field">
+        <legend class="label" data-i18n="c.life">Room self-destructs after</legend>
+        <div class="seg">
+          <label><input type="radio" name="life" value="15"><span data-i18n="life.15">15m</span></label>
+          <label><input type="radio" name="life" value="60"><span data-i18n="life.60">1h</span></label>
+          <label><input type="radio" name="life" value="360"><span data-i18n="life.360">6h</span></label>
+          <label><input type="radio" name="life" value="0" checked><span data-i18n="life.0">24h max</span></label>
+        </div>
+      </fieldset>
+
+      <label class="check"><input type="checkbox" id="approve"><span><span data-i18n="c.approve">Ask me before anyone joins</span><small data-i18n="c.approve.s">You'll see each knock and choose Allow or Deny.</small></span></label>
+
+      <button class="primary" type="submit" id="btn-create" data-i18n="c.gen">Generate key</button>
+      <p class="err" id="create-err" hidden></p>
+    </form>
+
+    <ul class="facts">
+      <li><b data-i18n="f.1">256-bit</b><span data-i18n="f.1s">key made on your device</span></li>
+      <li><b>0</b><span data-i18n="f.2s">messages stored, ever</span></li>
+      <li><b data-i18n="f.3">5 min</b><span data-i18n="f.3s">after the last person leaves, it's purged</span></li>
+    </ul>
+    <p class="foot-links"><a href="/how" data-i18n="nav.how">How it works</a> · <a href="/verify" data-i18n="nav.verify">Verify the code</a> · <a href="/transparency" data-i18n="nav.transparency">Transparency</a></p>
+  </section>
+
+  <!-- ============ share ============ -->
+  <section id="v-share" class="view" hidden>
+    <p class="kicker"><span aria-hidden="true">// </span><span data-i18n="s.kicker">key generated</span></p>
+    <h1 data-i18n="s.h1">Pass it on, quietly.</h1>
+    <p class="lede" data-i18n="s.lede">Send this link privately. It works until the invites run out, then it's destroyed.</p>
+
+    <div class="sharecard" aria-hidden="true">
+      <svg class="spark" viewBox="0 0 24 24"><use href="#ns-logo"/></svg>
+      <div><strong data-i18n="card.t">Let's chat</strong><span data-i18n="card.s">anonymous · encrypted · never saved</span></div>
+    </div>
+
+    <div id="share-links" class="links"></div>
+    <p class="warn"><span data-i18n="s.warn1">Send links only through end-to-end encrypted apps (Signal, WhatsApp, iMessage) or show the QR code in person. The part after</span> <code>#</code> <span data-i18n="s.warn2">is the key: it never reaches our server, and only this tab keeps it until you leave.</span></p>
+    <button class="primary" type="button" id="btn-enter" data-i18n="s.enter">Enter room</button>
+  </section>
+
+  <!-- ============ join ============ -->
+  <section id="v-join" class="view" hidden>
+    <div class="sharecard big" aria-hidden="true">
+      <svg class="spark" viewBox="0 0 24 24"><use href="#ns-logo"/></svg>
+      <div><strong data-i18n="card.t">Let's chat</strong><span data-i18n="card.s">anonymous · encrypted · never saved</span></div>
+    </div>
+    <h1 class="scramble" data-i18n="j.h1">Someone wants to talk.</h1>
+    <p class="lede" data-i18n="j.lede">You'll get a random name. Nothing identifies you.</p>
+    <ul class="rules">
+      <li data-i18n="j.r1">Joining uses one invite.</li>
+      <li data-i18n="j.r2">Leave or close the tab and you can't come back.</li>
+      <li data-i18n="j.r3">Screenshots can't be fully blocked in a browser. Assume anything you send could be captured.</li>
+    </ul>
+    <button class="primary" type="button" id="btn-join" data-i18n="j.btn">Join</button>
+    <p class="photo-status" id="join-wait" role="status" hidden><span class="spin" aria-hidden="true"></span><span data-i18n="j.wait">Waiting for the host to let you in…</span></p>
+    <p class="err" id="join-err" hidden></p>
+  </section>
+
+  <!-- ============ room ============ -->
+  <section id="v-room" class="view room" hidden>
+    <div class="room-bar">
+      <div class="status">
+        <span class="dot" aria-hidden="true"></span>
+        <span id="room-count">1 here</span>
+        <span class="sep">·</span>
+        <span id="room-ttl"></span>
+        <span class="timer" id="room-timer" hidden></span>
+      </div>
+      <button type="button" class="fp" id="fp-btn" title="Everyone should see the same code. Compare it out loud." data-i18n-title="r.fp.title">
+        <span data-i18n="r.key">key</span> <span id="fingerprint" dir="ltr">····</span>
+      </button>
+      <div class="actions">
+        <button type="button" id="btn-invite" hidden><span data-i18n="r.invite">Invite ·</span> <span id="seats-left">0</span></button>
+        <button type="button" id="btn-panic" class="panic" title="Panic: wipe this screen and leave now (or press Esc twice)" data-i18n-title="r.panic.title" data-i18n="r.panic">Panic</button>
+        <button type="button" id="btn-leave" data-i18n="r.leave">Leave</button>
+        <button type="button" id="btn-destroy" class="danger" hidden data-i18n="r.destroy">Destroy</button>
+      </div>
+    </div>
+    <div id="reconnect" class="banner" hidden data-i18n="r.reconnect">Signal lost. Reconnecting…</div>
+    <div id="knocks" class="knocks" aria-live="assertive"></div>
+
+    <div class="stage">
+      <div id="watermark" class="watermark" aria-hidden="true"></div>
+      <ol id="log" class="log" aria-live="polite"></ol>
+    </div>
+
+    <div id="photo-status" class="photo-status" role="status" aria-live="polite" hidden><span class="spin" aria-hidden="true"></span><span id="photo-status-text"></span></div>
+    <div id="rec-bar" class="rec-bar" role="status" hidden>
+      <span class="rec-dot" aria-hidden="true"></span>
+      <span id="rec-time">0:00</span>
+      <span class="rec-hint" data-i18n="r.rec.hint">Recording · max 1 minute</span>
+      <button type="button" id="rec-cancel" data-i18n="r.cancel">Cancel</button>
+      <button type="button" class="primary" id="rec-send" data-i18n="r.send">Send</button>
+    </div>
+    <div id="emoji-panel" class="emoji-panel" role="group" aria-label="Emoji" data-i18n-aria="r.emoji" hidden></div>
+    <form id="composer" class="composer">
+      <button type="button" class="tool" id="btn-emoji" aria-label="Emoji" data-i18n-aria="r.emoji" aria-expanded="false" aria-controls="emoji-panel">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M8.5 14.5c.9 1.2 2.1 1.8 3.5 1.8s2.6-.6 3.5-1.8"/><path d="M9 9.5h.01M15 9.5h.01"/></svg>
+      </button>
+      <button type="button" class="tool" id="btn-photo" aria-label="Send a photo" data-i18n-aria="r.photo">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2.5"/><circle cx="9" cy="10" r="1.6"/><path d="m21 16-4.5-4.5L8 19"/></svg>
+      </button>
+      <button type="button" class="tool" id="btn-voice" aria-label="Record a voice note" data-i18n-aria="r.voice">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21"/></svg>
+      </button>
+      <input type="file" id="photo-input" accept="image/*" hidden>
+      <textarea id="input" rows="1" maxlength="2000" dir="auto" placeholder="Encrypted message…" data-i18n-placeholder="ph.msg" aria-label="Message" data-i18n-aria="r.msg.aria" autocomplete="off" spellcheck="false"></textarea>
+      <button class="primary" type="submit" data-i18n="r.send">Send</button>
+    </form>
+    <p class="notice"><span data-i18n="r.you">You are</span> <b id="me-name" dir="ltr">…</b>. <span data-i18n="r.shot">Screenshots can't be fully blocked in a browser.</span></p>
+  </section>
+
+  <!-- ============ ended ============ -->
+  <section id="v-ended" class="view" hidden>
+    <p class="kicker"><span aria-hidden="true">// </span><span data-i18n="e.kicker">connection severed</span></p>
+    <h1 id="end-title" class="scramble">Gone.</h1>
+    <p class="lede" id="end-text"></p>
+    <a class="primary" href="/" data-i18n="e.new">Open a new room</a>
+  </section>
+</main>
+
+<div id="shield" class="shield" hidden>
+  <div>
+    <svg class="spark" viewBox="0 0 24 24" aria-hidden="true"><use href="#ns-logo"/></svg>
+    <p data-i18n="sh.1">Hidden while you're away</p>
+    <small data-i18n="sh.2">Click or tap to return</small>
+  </div>
+</div>
+
+<dialog id="dlg">
+  <h2 id="dlg-title"></h2>
+  <p id="dlg-text"></p>
+  <div id="dlg-extra"></div>
+  <div class="row end">
+    <button type="button" id="dlg-cancel" data-i18n="r.cancel">Cancel</button>
+    <button type="button" id="dlg-ok" class="primary">OK</button>
+  </div>
+</dialog>
+</body>
+</html>

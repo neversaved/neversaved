@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="en" data-theme="ghost">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="referrer" content="no-referrer">
+<meta name="robots" content="noindex, nofollow, noarchive">
+<meta name="color-scheme" content="light dark">
+<title data-i18n="how.t">How NeverSaved works</title>
+<meta name="description" content="How NeverSaved keeps your conversations private, in plain words.">
+<link rel="icon" href="/icon.svg" type="image/svg+xml">
+<script src="/mode.js"></script>
+<script src="/i18n.js"></script>
+<link rel="stylesheet" href="/style.css">
+<link rel="stylesheet" href="/pages.css">
+</head>
+<body>
+<svg class="sprite" aria-hidden="true" focusable="false">
+  <defs>
+    <mask id="ns-cut" maskUnits="userSpaceOnUse" x="0" y="0" width="24" height="24">
+      <rect width="24" height="24" fill="#fff"/>
+      <path d="M3.5 20.5 20.5 3.5" stroke="#000" stroke-width="4.4" stroke-linecap="round"/>
+    </mask>
+  </defs>
+  <symbol id="ns-logo" viewBox="0 0 24 24">
+    <g mask="url(#ns-cut)" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M2 12Q12 0 22 12Q12 24 2 12Z"/>
+      <circle cx="12" cy="12" r="3.6"/>
+      <path d="M12 9.4 12.7 11.3 14.6 12 12.7 12.7 12 14.6 11.3 12.7 9.4 12 11.3 11.3Z" fill="currentColor" stroke="none"/>
+    </g>
+    <path d="M3.5 20.5 20.5 3.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
+  </symbol>
+</svg>
+<div class="grain" aria-hidden="true"></div>
+<main id="app">
+  <header class="brand">
+    <svg class="spark" viewBox="0 0 24 24" aria-hidden="true"><use href="#ns-logo"/></svg>
+    <span class="wordmark">NeverSaved</span>
+    <button type="button" class="lang-toggle" id="lang-toggle" data-lang-toggle aria-label="Switch to Arabic">ع</button>
+  </header>
+  <article class="doc">
+    <h1 data-i18n="how.title">How NeverSaved works</h1>
+    <p class="lede" data-i18n="how.intro">Plain words, no jargon. Here is what happens to your messages, and what doesn't.</p>
+
+    <h2 data-i18n="how.promise.h">The promise</h2>
+    <p class="promise" data-i18n="how.promise.p">Only the people in the room can read it, and when the room ends, it's gone.</p>
+
+    <h2 data-i18n="how.diagram.h">The picture</h2>
+    <div class="diagram">
+      <svg class="dg-wide" viewBox="0 0 640 230" role="img" aria-labelledby="dg-t dg-d">
+        <title id="dg-t" data-i18n="dg.t">How a message travels</title>
+        <desc id="dg-d" data-i18n="dg.d">A message goes from your device through the NeverSaved server, which only sees scrambled noise, to their device. The key travels separately inside the link, never through the server.</desc>
+        <defs>
+          <marker id="ah" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="arrowhead" d="M0 0 10 5 0 10z"/></marker>
+          <marker id="kh" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="keyhead" d="M0 0 10 5 0 10z"/></marker>
+        </defs>
+        <rect class="box" x="10" y="40" width="160" height="80" rx="12"/>
+        <text class="lbl" x="90" y="76" data-i18n="dg.you">Your device</text>
+        <text class="sub" x="90" y="98" data-i18n="dg.lock">locks the message</text>
+        <rect class="box-noise" x="240" y="40" width="160" height="80" rx="12"/>
+        <text class="lbl" x="320" y="76" data-i18n="dg.srv">Our server</text>
+        <text class="sub" x="320" y="98" data-i18n="dg.noise">only sees noise</text>
+        <rect class="box" x="470" y="40" width="160" height="80" rx="12"/>
+        <text class="lbl" x="550" y="76" data-i18n="dg.them">Their device</text>
+        <text class="sub" x="550" y="98" data-i18n="dg.unlock">unlocks the message</text>
+        <path class="flow" d="M172 80H236" marker-end="url(#ah)"/>
+        <path class="flow" d="M402 80H466" marker-end="url(#ah)"/>
+        <path class="keyflow" d="M90 124V190H550V126" marker-end="url(#kh)"/>
+        <text class="lbl" x="320" y="184" data-i18n="dg.key">The key, inside the link after the "#"</text>
+        <text class="sub" x="320" y="214" data-i18n="dg.key2">It goes from person to person, never through us.</text>
+      </svg>
+      <!-- Phone version: the same picture stacked top to bottom so the labels stay readable. -->
+      <svg class="dg-tall" viewBox="0 0 320 470" role="img" aria-labelledby="dg-t2 dg-d2">
+        <title id="dg-t2" data-i18n="dg.t">How a message travels</title>
+        <desc id="dg-d2" data-i18n="dg.d">A message goes from your device through the NeverSaved server, which only sees scrambled noise, to their device. The key travels separately inside the link, never through the server.</desc>
+        <defs>
+          <marker id="ah2" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="arrowhead" d="M0 0 10 5 0 10z"/></marker>
+          <marker id="kh2" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="keyhead" d="M0 0 10 5 0 10z"/></marker>
+        </defs>
+        <rect class="box" x="16" y="10" width="208" height="80" rx="12"/>
+        <text class="lbl" x="120" y="46" data-i18n="dg.you">Your device</text>
+        <text class="sub" x="120" y="68" data-i18n="dg.lock">locks the message</text>
+        <path class="flow" d="M120 92V144" marker-end="url(#ah2)"/>
+        <rect class="box-noise" x="16" y="150" width="208" height="80" rx="12"/>
+        <text class="lbl" x="120" y="186" data-i18n="dg.srv">Our server</text>
+        <text class="sub" x="120" y="208" data-i18n="dg.noise">only sees noise</text>
+        <path class="flow" d="M120 232V284" marker-end="url(#ah2)"/>
+        <rect class="box" x="16" y="290" width="208" height="80" rx="12"/>
+        <text class="lbl" x="120" y="326" data-i18n="dg.them">Their device</text>
+        <text class="sub" x="120" y="348" data-i18n="dg.unlock">unlocks the message</text>
+        <path class="keyflow" d="M226 50H290V330H230" marker-end="url(#kh2)"/>
+        <text class="lbl" x="160" y="412" data-i18n="dg.key">The key, inside the link after the "#"</text>
+        <text class="sub" x="160" y="440" data-i18n="dg.key2">It goes from person to person, never through us.</text>
+      </svg>
+    </div>
+    <p class="caption" data-i18n="how.diagram.cap">The lock and the key take different roads. The server only ever carries the locked part.</p>
+
+    <h2 data-i18n="how.cant.h">What we can't see</h2>
+    <p data-i18n="how.cant.p1">The room key is made in the creator's browser. It travels only in the part of the link after the "#", which browsers never send to a server. So we never have it.</p>
+    <p data-i18n="how.cant.p2">Messages, photos and voice notes are locked in your browser (AES-256-GCM) before they leave. Each person also gets their own key pair, and the room's message key changes whenever someone joins or leaves. People who leave can't read what comes after, and recorded traffic can't be read later, even if a link leaks.</p>
+    <p data-i18n="how.cant.p3">There are no accounts. You get a random name like "Amber Fox".</p>
+
+    <h2 data-i18n="how.can.h">What we can see, honestly</h2>
+    <p data-i18n="how.can.p1">The server relays scrambled data and keeps everything in memory. It writes nothing to disk and keeps no logs of IP addresses, names or messages.</p>
+    <p data-i18n="how.can.p2">It does see the IP address your connection comes from while you are connected, but it doesn't store it. If that matters to you, use Tor or a VPN.</p>
+
+    <h2 data-i18n="how.invites.h">Invites</h2>
+    <p data-i18n="how.invites.p">Each join uses one invite. Links can be one-time per person, and the host can require approval ("knock to join") before anyone gets in.</p>
+
+    <h2 data-i18n="how.photos.h">Photos</h2>
+    <p data-i18n="how.photos.p">Before a photo is locked and sent, it is re-saved on your device. That strips the location, camera model, date and other hidden data inside the file.</p>
+
+    <h2 data-i18n="how.gone.h">When rooms disappear</h2>
+    <ul>
+      <li data-i18n="how.gone.l1">5 minutes after the last person leaves.</li>
+      <li data-i18n="how.gone.l2">After 24 hours at most.</li>
+      <li data-i18n="how.gone.l3">Instantly, when the host destroys the room.</li>
+    </ul>
+    <p data-i18n="how.gone.p">Panic: press Esc twice to wipe your screen and leave.</p>
+
+    <h2 data-i18n="how.limits.h">Honest limits</h2>
+    <ul>
+      <li data-i18n="how.limits.l1">Anyone in the room can screenshot or photograph their screen.</li>
+      <li data-i18n="how.limits.l2">The server sees connecting IP addresses (not stored). Use Tor or a VPN if you need to hide them.</li>
+      <li><span data-i18n="how.limits.l3a">This is a web app, so you trust the code we serve. The code's fingerprint is published on the</span> <a href="/verify" data-i18n="how.limits.l3b">verify page</a> <span data-i18n="how.limits.l3c">so you can check it.</span></li>
+      <li data-i18n="how.limits.l4">Share invite links only over end-to-end encrypted apps: Signal, WhatsApp, iMessage or Telegram Secret Chats.</li>
+    </ul>
+
+    <nav class="nav" aria-label="More">
+      <a href="/verify" data-i18n="how.nav.verify">Verify the code</a>
+      <a href="/transparency" data-i18n="how.nav.tr">Transparency</a>
+      <a href="/" data-i18n="how.nav.home">Back to NeverSaved</a>
+    </nav>
+  </article>
+</main>
+</body>
+</html>

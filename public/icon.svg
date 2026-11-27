@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
+  <defs>
+    <mask id="cut" maskUnits="userSpaceOnUse" x="-4" y="-4" width="32" height="32">
+      <rect x="-4" y="-4" width="32" height="32" fill="#fff"/>
+      <path d="M3.5 20.5 20.5 3.5" stroke="#000" stroke-width="4.6" stroke-linecap="round"/>
+    </mask>
+  </defs>
+  <rect width="32" height="32" rx="7" fill="#0e0e10"/>
+  <g transform="translate(4 4)" fill="none" stroke="#f1f1f3" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+    <g mask="url(#cut)">
+      <path d="M2 12Q12 0 22 12Q12 24 2 12Z"/>
+      <circle cx="12" cy="12" r="3.6"/>
+      <path d="M12 9.2 12.8 11.2 14.8 12 12.8 12.8 12 14.8 11.2 12.8 9.2 12 11.2 11.2Z" fill="#f1f1f3" stroke="none"/>
+    </g>
+    <path d="M3.5 20.5 20.5 3.5"/>
+  </g>
+</svg>
