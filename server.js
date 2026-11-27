@@ -530,7 +530,7 @@ function verifyPage() {
 <meta name="robots" content="noindex"><title data-i18n="verify.t">Verify the code · NeverSaved</title>
 <script src="/mode.js"></script><script src="/i18n.js"></script><link rel="stylesheet" href="/style.css"><link rel="stylesheet" href="/pages.css"><link rel="icon" href="/icon.svg" type="image/svg+xml"></head>
 <body><main id="app" class="page">
-<header class="brand"><a href="/" class="wordmark">NeverSaved</a><select class="lang-select" id="lang-select" data-lang-select aria-label="Language"><option value="en" lang="en">English</option><option value="ar" lang="ar">العربية</option><option value="he" lang="he">עברית</option></select></header>
+<header class="brand"><a href="/" class="wordmark">NeverSaved</a><span class="lang-switch" data-lang-switch role="group" aria-label="Language"></span></header>
 <h1 data-i18n="verify.title">Verify the code</h1>
 <p class="lede" data-i18n="verify.lede">With any encrypted website you are trusting the code it sends you. These fingerprints let anyone check that what this server sends is exactly the published code, unchanged.</p>
 <p class="release"><span data-i18n="verify.release">Release code</span> <strong>${esc(fp.release)}</strong></p>

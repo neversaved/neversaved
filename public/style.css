@@ -491,21 +491,24 @@ dialog p { margin: 0 0 14px; color: var(--dim); }
 html[data-i18n-wait] body { visibility: hidden; } /* no flash of English before the Arabic text is in */
 :root { --he: "Segoe UI", "Noto Sans Hebrew", "Arial Hebrew", Arial, sans-serif; --ar: "Segoe UI", "Noto Sans Arabic", "Geeza Pro", Tahoma, "Arabic Typesetting", sans-serif; }
 
-select.lang-select {
-  appearance: none; -webkit-appearance: none; flex: none; margin-inline-start: auto; cursor: pointer;
-  font: inherit; font-size: 14px; font-weight: 600; line-height: 1; letter-spacing: 0; color: var(--dim);
-  height: 38px; min-width: 38px; padding: 0 30px 0 14px; border-radius: 999px;
-  background-color: var(--panel); border: 1px solid var(--line-2);
-  background-image: linear-gradient(45deg, transparent 50%, currentColor 50%), linear-gradient(135deg, currentColor 50%, transparent 50%);
-  background-position: calc(100% - 15px) 16px, calc(100% - 10px) 16px; background-size: 5px 5px, 5px 5px; background-repeat: no-repeat;
-  transition: border-color .15s, color .15s, box-shadow .15s;
+/* Language switch: two round buttons showing the OTHER two languages (EN · ع · עב). */
+.lang-switch { display: inline-flex; gap: 6px; flex: none; margin-inline-start: auto; }
+.lang-switch .lang-btn {
+  position: relative; width: 38px; height: 38px; min-width: 38px; padding: 0; border-radius: 50%;
+  display: grid; place-items: center;
+  font: inherit; font-weight: 600; letter-spacing: 0; color: var(--dim);
+  background: transparent; border: 1px solid var(--line-2); cursor: pointer;
+  transition: border-color .15s, color .15s;
 }
-[dir="rtl"] select.lang-select { padding: 0 14px 0 30px; background-position: 15px 16px, 10px 16px; }
-select.lang-select:hover { color: var(--text); border-color: var(--accent-dim); }
-select.lang-select:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-select.lang-select option { color: var(--text); background: var(--bg-2); }
-.tag ~ select.lang-select { margin-inline-start: 12px; }
-.mode-toggle:not([hidden]) ~ select.lang-select { margin-inline-start: 0; }
+/* The letter sits in its own box so each script can be nudged to the optical centre of the circle. */
+.lang-switch .lang-btn > span { display: block; line-height: 1; }
+.lang-switch .lang-btn[lang="en"] > span { font-size: 13px; }
+.lang-switch .lang-btn[lang="ar"] > span { font-family: var(--ar); font-size: 19px; }
+.lang-switch .lang-btn[lang="he"] > span { font-family: var(--he); font-size: 14px; }
+.lang-switch .lang-btn:hover { color: var(--text); border-color: var(--accent-dim); }
+.lang-switch .lang-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.tag ~ .lang-switch { margin-inline-start: 12px; }
+.mode-toggle:not([hidden]) ~ .lang-switch { margin-inline-start: 0; }
 .mode-toggle:not([hidden]) { margin-inline-start: auto; }
 
 /* things that must stay left-to-right inside Arabic text: links, codes, fingerprints, hashes, timers */

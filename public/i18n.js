@@ -688,13 +688,56 @@
         el.setAttribute('title', t(k, el.__enTitle));
       }
     }
-    var sel = r.querySelectorAll('[data-lang-select]');
-    for (var j = 0; j < sel.length; j++) {
-      sel[j].value = lang;
-      sel[j].setAttribute('aria-label', LABEL[lang]);
+    // Language switch: buttons for the two languages you are NOT using (EN · ع · עב).
+    var sw = r.querySelectorAll('[data-lang-switch]');
+    for (var j = 0; j < sw.length; j++) {
+      sw[j].setAttribute('aria-label', LABEL[lang]);
+      sw[j].textContent = '';
+      for (var c in SHORT) {
+        if (c === lang) continue;
+        var b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'lang-btn';
+        b.setAttribute('lang', c);
+        b.setAttribute('data-lang', c);
+        b.setAttribute('aria-label', NAME[c]);
+        b.title = NAME[c];
+        var s = document.createElement('span');
+        s.setAttribute('aria-hidden', 'true');
+        s.textContent = SHORT[c];
+        b.appendChild(s);
+        sw[j].appendChild(b);
+        centerGlyph(s);
+      }
     }
     root.removeAttribute('data-i18n-wait');
   }
+  // Letters like ع are drawn low and off to one side by most fonts. Measure where the ink really is (with whatever
+  // font this device uses) and shift it to the exact centre of the circle.
+  var glyphCanvas = null;
+  function centerGlyph(sp) {
+    try {
+      var cs = getComputedStyle(sp);
+      var fs = parseFloat(cs.fontSize);
+      glyphCanvas = glyphCanvas || document.createElement('canvas');
+      var ctx = glyphCanvas.getContext('2d');
+      ctx.font = cs.fontStyle + ' ' + cs.fontWeight + ' ' + cs.fontSize + ' ' + cs.fontFamily;
+      var m = ctx.measureText(sp.textContent);
+      if (!m.fontBoundingBoxAscent || !m.actualBoundingBoxAscent) return; // older browser: leave as is
+      var baseline = (fs - (m.fontBoundingBoxAscent + m.fontBoundingBoxDescent)) / 2 + m.fontBoundingBoxAscent;
+      var dy = baseline - (m.actualBoundingBoxAscent - m.actualBoundingBoxDescent) / 2 - fs / 2;
+      var dx = (m.actualBoundingBoxRight - m.actualBoundingBoxLeft) / 2 - m.width / 2;
+      sp.style.transform = 'translate(' + (-dx).toFixed(2) + 'px,' + (-dy).toFixed(2) + 'px)';
+    } catch (e) { /* purely cosmetic */ }
+  }
+  if (document.fonts && document.fonts.ready) {
+    document.fonts.ready.then(function () {
+      var all = document.querySelectorAll('.lang-btn > span');
+      for (var i = 0; i < all.length; i++) centerGlyph(all[i]);
+    });
+  }
+  var SHORT = { en: 'EN', ar: 'ع', he: 'עב' };          // EN · ع · עב
+  var NAME = { en: 'English', ar: 'العربية', he: 'עברית' }; // English · العربية · עברית
 
   function set(next) {
     if (!LANGS[next]) return;
@@ -709,9 +752,9 @@
   var api = { lang: lang, t: t, apply: apply, set: set };
   window.NSI18N = api;
 
-  document.addEventListener('change', function (e) {
-    var b = e.target && e.target.closest && e.target.closest('[data-lang-select]');
-    if (b) set(b.value);
+  document.addEventListener('click', function (e) {
+    var b = e.target && e.target.closest && e.target.closest('[data-lang]');
+    if (b) set(b.getAttribute('data-lang'));
   });
   document.addEventListener('DOMContentLoaded', function () { apply(document); });
 })();
