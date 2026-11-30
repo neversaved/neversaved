@@ -962,17 +962,77 @@
   function addVoice(from, mine, color, { meta, bytes }) {
     const li = bubble(from, mine, color);
     li.classList.add('photo', 'voice');
-    const url = URL.createObjectURL(new Blob([bytes], { type: meta.mime }));
+    const original = new Blob([bytes], { type: meta.mime }); // the Blob keeps its own copy
     bytes.fill(0);
-    photoUrls.add(url);
-    li.dataset.url = url;
     const audio = document.createElement('audio');
     audio.controls = true;
-    audio.preload = 'metadata';
-    audio.src = url;
+    audio.preload = 'auto';
     audio.setAttribute('controlsList', 'nodownload noplaybackrate');
     li.append(audio);
     finish(li);
+    // Browser recordings (WebM) carry no length, so phones often play silence until you scrub.
+    // Convert to plain WAV here, on this device, so it has an exact length and plays first time.
+    playableVoice(original).then(({ blob, converted }) => {
+      if (!li.isConnected || state.ending) return; // vanished or room ended meanwhile
+      const url = URL.createObjectURL(blob);
+      photoUrls.add(url);
+      li.dataset.url = url;
+      if (!converted) fixUnknownLength(audio);
+      audio.src = url;
+    });
+  }
+
+  // Decodes the voice note and re-encodes it as 16-bit mono WAV at 24 kHz (clear speech, ~3 MB per minute,
+  // memory only). Falls back to the original file if this browser can't decode it.
+  let voiceCtx = null;
+  async function playableVoice(blob) {
+    try {
+      const Ctx = window.AudioContext || window.webkitAudioContext;
+      if (!Ctx) throw new Error('no audio');
+      voiceCtx = voiceCtx || new Ctx();
+      const data = await blob.arrayBuffer();
+      const buf = await new Promise((res, rej) => {
+        const p = voiceCtx.decodeAudioData(data, res, rej);
+        if (p && p.then) p.then(res, rej);
+      });
+      if (!buf || !buf.length) throw new Error('empty');
+      return { blob: toWav(buf, 24000), converted: true };
+    } catch {
+      return { blob, converted: false };
+    }
+  }
+  function toWav(buf, rate) {
+    // Mix to mono, then resample with linear interpolation.
+    const src = new Float32Array(buf.length);
+    for (let ch = 0; ch < buf.numberOfChannels; ch++) {
+      const d = buf.getChannelData(ch);
+      for (let i = 0; i < d.length; i++) src[i] += d[i] / buf.numberOfChannels;
+    }
+    const n = Math.max(1, Math.round(buf.duration * rate));
+    const step = buf.length / n;
+    const out = new DataView(new ArrayBuffer(44 + n * 2));
+    const str = (o, s) => { for (let i = 0; i < s.length; i++) out.setUint8(o + i, s.charCodeAt(i)); };
+    str(0, 'RIFF'); out.setUint32(4, 36 + n * 2, true); str(8, 'WAVE');
+    str(12, 'fmt '); out.setUint32(16, 16, true); out.setUint16(20, 1, true); out.setUint16(22, 1, true);
+    out.setUint32(24, rate, true); out.setUint32(28, rate * 2, true); out.setUint16(32, 2, true); out.setUint16(34, 16, true);
+    str(36, 'data'); out.setUint32(40, n * 2, true);
+    for (let i = 0; i < n; i++) {
+      const p = i * step, j = Math.floor(p), f = p - j;
+      const v = (src[j] || 0) * (1 - f) + (src[j + 1] || 0) * f;
+      const s = Math.max(-1, Math.min(1, v));
+      out.setInt16(44 + i * 2, s < 0 ? s * 0x8000 : s * 0x7fff, true);
+    }
+    src.fill(0);
+    return new Blob([out.buffer], { type: 'audio/wav' });
+  }
+  // Fallback for files without a length: jumping far ahead makes the player work the length out, then rewind.
+  function fixUnknownLength(audio) {
+    audio.addEventListener('loadedmetadata', () => {
+      if (audio.duration !== Infinity && !Number.isNaN(audio.duration)) return;
+      const back = () => { audio.removeEventListener('timeupdate', back); audio.currentTime = 0; };
+      audio.addEventListener('timeupdate', back);
+      audio.currentTime = 1e101;
+    }, { once: true });
   }
 
   function picture(url) {
