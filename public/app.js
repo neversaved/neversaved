@@ -488,6 +488,60 @@
 
   $('#btn-enter').addEventListener('click', () => connect({ type: 'join', owner: state.s.o }));
 
+  // ------------------------------------------------------------ join chime + mute (bell button by the mic)
+  // A soft two-note chime when someone joins or knocks. Made on the fly with Web Audio, so no sound file is
+  // loaded. On by default; the bell turns it off for this tab only (sessionStorage, nothing kept long-term).
+  const MUTE_KEY = 'neversaved.mute';
+  const tm = (k, en) => (window.NSI18N ? window.NSI18N.t(k, en) : en);
+  let chimeCtx = null;
+  const chimeMuted = () => { try { return sessionStorage.getItem(MUTE_KEY) === '1'; } catch { return false; } };
+  function chimeAudio() {
+    const C = window.AudioContext || window.webkitAudioContext;
+    if (!C) return null;
+    chimeCtx = chimeCtx || new C();
+    return chimeCtx;
+  }
+  // Browsers only allow sound after the person has tapped the page; get ready on the first tap or key.
+  const unlockSound = () => { const c = chimeAudio(); if (c && c.state === 'suspended') c.resume().catch(() => {}); };
+  document.addEventListener('pointerdown', unlockSound, { passive: true });
+  document.addEventListener('keydown', unlockSound);
+  function joinChime() {
+    if (chimeMuted()) return;
+    const c = chimeAudio();
+    if (!c) return;
+    if (c.state === 'suspended') c.resume().catch(() => {});
+    const t0 = c.currentTime + 0.03;
+    for (const [freq, at] of [[659.25, 0], [880, 0.14]]) { // E5 then A5, gentle sine
+      const o = c.createOscillator();
+      const g = c.createGain();
+      o.type = 'sine';
+      o.frequency.value = freq;
+      g.gain.setValueAtTime(0.0001, t0 + at);
+      g.gain.exponentialRampToValueAtTime(0.07, t0 + at + 0.015);
+      g.gain.exponentialRampToValueAtTime(0.0001, t0 + at + 0.45);
+      o.connect(g);
+      g.connect(c.destination);
+      o.start(t0 + at);
+      o.stop(t0 + at + 0.5);
+    }
+  }
+  function paintMute() {
+    const b = $('#btn-mute');
+    const m = chimeMuted();
+    const label = m ? tm('mute.off', 'Turn the join sound on') : tm('mute.on', 'Mute the join sound');
+    b.classList.toggle('muted', m);
+    b.setAttribute('aria-pressed', String(m));
+    b.setAttribute('aria-label', label);
+    b.title = label;
+  }
+  $('#btn-mute').addEventListener('click', () => {
+    try { sessionStorage.setItem(MUTE_KEY, chimeMuted() ? '0' : '1'); } catch { /* ignore */ }
+    paintMute();
+    if (!chimeMuted()) joinChime(); // a quick preview so you know what it sounds like
+  });
+  paintMute();
+  window.addEventListener('nsi18n', paintMute);
+
   // ------------------------------------------------------------ scan a QR code to join
   // The camera picture is read on this device only (never sent, never saved), and the camera turns off as soon
   // as a code is found or the scanner closes. Only a real NeverSaved invite for THIS site is ever opened.
@@ -700,6 +754,7 @@
         break;
       case 'presence':
         updateCounts(msg);
+        if (msg.event === 'join') joinChime();
         if (msg.event !== 'join') { g.pubs.delete(msg.pid); scheduleRotate(); }
         system(msg.event === 'join' ? T('sys.join', '{name} joined.', { name: msg.name }) : msg.event === 'drop' ? T('sys.drop', '{name} lost connection and is gone.', { name: msg.name }) : T('sys.left', '{name} left.', { name: msg.name }));
         break;
@@ -741,6 +796,7 @@
         break;
       case 'knock':
         showKnock(msg);
+        joinChime(); // someone is at the door
         break;
       case 'knock-gone':
         document.querySelectorAll(`.knock[data-wid="${CSS.escape(String(msg.wid))}"]`).forEach((k) => k.remove());
@@ -903,7 +959,7 @@
     ended('', '');
     // Wipe everything except look-and-language preferences (they say nothing about the chat).
     try {
-      const keep = ['neversaved.lang', 'neversaved.theme', 'neversaved.mode'].map((k) => [k, sessionStorage.getItem(k)]);
+      const keep = ['neversaved.lang', 'neversaved.theme', 'neversaved.mode', 'neversaved.mute'].map((k) => [k, sessionStorage.getItem(k)]);
       sessionStorage.clear();
       keep.forEach(([k, v]) => { if (v) sessionStorage.setItem(k, v); });
     } catch {}

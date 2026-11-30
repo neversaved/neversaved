@@ -286,6 +286,10 @@ dialog .links { max-height: 52vh; overflow-y: auto; }
 .rec-hint { flex: 1; color: var(--dim); font-size: 12px; }
 .rec-bar button { padding: 6px 12px; font-size: 13px; }
 .composer .tool[aria-pressed="true"] { color: var(--danger); }
+/* Join-sound bell: plain bell when on, crossed-out bell when muted (muted isn't an alarm, so no red). */
+.composer #btn-mute[aria-pressed="true"] { color: var(--dim); }
+#btn-mute .i-bell-off, #btn-mute.muted .i-bell { display: none; }
+#btn-mute.muted .i-bell-off { display: block; }
 .msg.voice audio { display: block; width: min(280px, 64vw); height: 40px; margin-top: 6px; }
 @media (max-width: 560px) { .rec-hint { display: none; } }
 .timer { color: var(--warn); font-variant-numeric: tabular-nums; }
@@ -624,13 +628,14 @@ button, .seg span, .primary { touch-action: manipulation; }
   /* Message bar: text box gets the whole width; emoji / photo / voice and Send sit underneath. */
   .composer {
     display: grid; gap: 6px;
-    grid-template-columns: auto auto auto 1fr auto;
-    grid-template-areas: "ta ta ta ta ta" "em ph vo . go";
+    grid-template-columns: auto auto auto auto 1fr auto;
+    grid-template-areas: "ta ta ta ta ta ta" "em ph vo mu . go";
   }
   .composer textarea { grid-area: ta; }
   .composer #btn-emoji { grid-area: em; }
   .composer #btn-photo { grid-area: ph; }
   .composer #btn-voice { grid-area: vo; }
+  .composer #btn-mute { grid-area: mu; }
   .composer button[type="submit"] { grid-area: go; height: 44px; padding: 0 22px; }
   .composer .tool { width: 44px; height: 44px; }
   .notice { font-size: 10.5px; margin-top: 6px; }
