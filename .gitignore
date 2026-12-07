@@ -18,6 +18,3 @@ Thumbs.db
 
 # Promo agent runtime data (drafts, log, totals)
 agent/data/
-
-# Local notes with keys - never publish
-GODMODE
