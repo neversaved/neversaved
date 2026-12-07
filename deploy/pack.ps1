@@ -9,6 +9,6 @@ try {
     if ($t.Contains("`r`n")) { [IO.File]::WriteAllText($f.FullName, $t.Replace("`r`n", "`n")) }
   }
   if (Test-Path neversaved.tgz) { Remove-Item neversaved.tgz }
-  tar -czf neversaved.tgz server.js package.json package-lock.json public deploy
+  tar -czf neversaved.tgz --exclude=agent/node_modules --exclude=agent/data --exclude=agent/test server.js package.json package-lock.json public deploy agent
   Write-Output "Created $root\neversaved.tgz"
 } finally { Pop-Location }

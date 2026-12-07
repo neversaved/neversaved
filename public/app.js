@@ -368,6 +368,20 @@
   }
   paintModeHint();
 
+  // Campaign tag from a shared link (/?ref=reddit-x). Kept for this tab only, sent once with
+  // "Open a room" so the totals can say which post helped. Removed from the address bar at once,
+  // so a link copied from here doesn't carry it on.
+  const REF_KEY = 'neversaved.ref';
+  try {
+    const u = new URL(location.href);
+    const r = (u.searchParams.get('ref') || '').toLowerCase();
+    if (/^(rd|ma|hn|ph|x)-[a-z0-9]{1,16}$/.test(r)) sessionStorage.setItem(REF_KEY, r);
+    if (u.searchParams.has('ref')) { u.searchParams.delete('ref'); history.replaceState(history.state, '', u.pathname + u.search + u.hash); }
+  } catch {}
+  function campaignRef() {
+    try { const r = sessionStorage.getItem(REF_KEY); sessionStorage.removeItem(REF_KEY); return r || undefined; } catch { return undefined; }
+  }
+
   $('#create-form').addEventListener('submit', async (e) => {
     e.preventDefault();
     const btn = $('#btn-create');
@@ -382,7 +396,7 @@
       const res = await fetch('/api/rooms', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ seats, ttl: Number(form.get('ttl')), mode, approve: $('#approve').checked, life: Number(form.get('life')) }),
+        body: JSON.stringify({ seats, ttl: Number(form.get('ttl')), mode, approve: $('#approve').checked, life: Number(form.get('life')), ref: campaignRef() }),
         credentials: 'omit',
         referrerPolicy: 'no-referrer',
       });

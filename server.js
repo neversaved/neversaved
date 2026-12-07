@@ -223,6 +223,7 @@ function destroyRoom(room, reason) {
 }
 
 function addMember(room, ws, isOwner, slot = null) {
+  if (!isOwner) totals.joins++; // a person let in (after the host's OK, when knocking is on)
   clearTimeout(room.purgeTimer);
   room.purgeTimer = null;
   // Name colour: the first of 8 colours nobody in the room is using, so people look different.
@@ -588,6 +589,33 @@ function peopleNow() {
   for (const room of rooms.values()) n += room.members.size;
   return n;
 }
+// ---------------------------------------------------------------- campaign counters
+// Totals only, per "?ref=" tag on the landing link (e.g. /?ref=reddit-privacy). In memory, reset
+// on restart. No addresses, no cookies, no timestamps per visit, nothing tied to a person or room.
+// Tags look like "rd-k3f9a" (rd/ma/hn/ph = the agent's platforms, x = your own links).
+const REF_RE = /^(rd|ma|hn|ph|x)-[a-z0-9]{1,16}$/;
+const MAX_REFS = 1000;
+const campaigns = new Map(); // tag -> { visits, rooms }
+const totals = { since: new Date().toISOString(), visits: 0, rooms: 0, joins: 0 };
+function countRef(v, field) {
+  const t = String(v || '').toLowerCase();
+  if (!REF_RE.test(t)) return;
+  if (!campaigns.has(t)) {
+    if (campaigns.size >= MAX_REFS) {
+      // Full (someone made up lots of tags): drop the least-visited tag that never led to a room.
+      let low = null;
+      for (const [k, c] of campaigns) if (c.rooms === 0 && (!low || c.visits < campaigns.get(low).visits)) low = k;
+      if (!low) return;
+      campaigns.delete(low);
+    }
+    campaigns.set(t, { visits: 0, rooms: 0 });
+  }
+  campaigns.get(t)[field]++;
+}
+function campaignStats() {
+  return { ...totals, peopleNow: peopleNow(), roomsNow: rooms.size, campaigns: Object.fromEntries(campaigns) };
+}
+
 function roundedPeople(n) {
   if (n < 10) return 0;
   if (n < 100) return Math.floor(n / 10) * 10;
@@ -625,6 +653,8 @@ function handleCreate(req, res) {
     if (!Number.isInteger(seats) || seats < MIN_SEATS || seats > (single ? MAX_SINGLE_LINKS : MAX_SEATS)) return json(res, 400, { error: 'seats' });
     if (!TTL_CHOICES.includes(ttl)) return json(res, 400, { error: 'ttl' });
     if (!LIFE_CHOICES.includes(life)) return json(res, 400, { error: 'life' });
+    totals.rooms++;
+    countRef(input.ref, 'rooms');
     json(res, 201, createRoom({ seats, ttl, single, approve, life }));
   });
 }
@@ -664,6 +694,10 @@ const server = http.createServer((req, res) => {
   if (req.method !== 'GET' && req.method !== 'HEAD') { res.writeHead(405); return res.end(); }
 
   if (p === '/' || /^\/j\/[A-Za-z0-9_-]{32,128}$/.test(p)) {
+    if (p === '/' && req.method === 'GET') {
+      totals.visits++;
+      try { countRef(new URL(req.url, 'http://x').searchParams.get('ref'), 'visits'); } catch {}
+    }
     // Opening a link never burns an invite (so link-preview bots are harmless). Only "Join" does.
     const html = lockAssets((DEV ? readPublic('index.html').toString('utf8') : indexTemplate).replaceAll('{{ORIGIN}}', originFor(req)));
     res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
@@ -677,6 +711,11 @@ const server = http.createServer((req, res) => {
     const page = p === '/verify' ? verifyPage() : lockAssets(String(readPublic(PAGES[p]) || ''));
     res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
     return res.end(req.method === 'HEAD' ? undefined : page);
+  }
+  if (STATS_PATH && p === STATS_PATH + '.json') {
+    // Same secret path, machine-readable: totals and per-campaign counts (used by the promo agent).
+    res.setHeader('X-Robots-Tag', 'noindex, nofollow');
+    return json(res, 200, campaignStats());
   }
   if (STATS_PATH && p === STATS_PATH) {
     // Just one number: people in rooms right now. No names, no rooms, no history.

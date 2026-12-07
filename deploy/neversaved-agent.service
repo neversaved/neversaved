@@ -1,0 +1,51 @@
+[Unit]
+Description=NeverSaved promo agent (research, drafts, approval queue)
+After=network-online.target neversaved.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=neversaved-agent
+Group=neversaved-agent
+WorkingDirectory=/opt/neversaved-agent
+Environment=NODE_ENV=production
+Environment=AGENT_PORT=8090
+Environment=AGENT_DATA_DIR=/var/lib/neversaved-agent
+Environment=SITE_URL=https://__DOMAIN__
+Environment=DISPLAY_TZ=Asia/Kuwait
+# Dashboard path and the local address of NeverSaved's counters (written by agent-setup.sh).
+EnvironmentFile=/etc/neversaved-agent/agent.env
+# Your API keys and account tokens. Root-only file; systemd hands the values to the process.
+EnvironmentFile=-/etc/neversaved-agent/secrets.env
+ExecStart=/usr/bin/node /opt/neversaved-agent/server.js
+Restart=on-failure
+RestartSec=10
+
+StateDirectory=neversaved-agent
+StateDirectoryMode=0700
+StandardOutput=null
+StandardError=journal
+LimitCORE=0
+
+# Sandboxing (it only needs to reach the internet over HTTPS and write its own data folder)
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+PrivateDevices=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectKernelLogs=true
+ProtectControlGroups=true
+ProtectClock=true
+ProtectHostname=true
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+RestrictNamespaces=true
+RestrictRealtime=true
+RestrictSUIDSGID=true
+LockPersonality=true
+CapabilityBoundingSet=
+MemoryMax=384M
+
+[Install]
+WantedBy=multi-user.target

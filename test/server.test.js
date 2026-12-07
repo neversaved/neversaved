@@ -358,3 +358,20 @@ test('someone joining during the countdown keeps the room alive', async () => {
   assert.strictEqual((await b.next('joined')).count, 2);
   a.close(); b.close();
 });
+
+test('campaign counters: totals per ?ref= tag on the secret JSON path only', async () => {
+  const read = async () => (await fetch(`${ORIGIN}${STATS}.json`)).json();
+  const before = await read();
+  await fetch(`${ORIGIN}/?ref=rd-test1`);
+  await fetch(`${ORIGIN}/?ref=BAD tag!`);          // ignored tag, still a visit
+  await createRoom(2, 60, { ref: 'rd-test1' });
+  await createRoom(2, 60, { ref: '<script>' });    // ignored tag, still a room
+  const after = await read();
+  assert.strictEqual(after.visits - before.visits, 2);
+  assert.strictEqual(after.rooms - before.rooms, 2);
+  assert.deepStrictEqual(after.campaigns['rd-test1'], { visits: 1, rooms: 1 });
+  assert.strictEqual(Object.keys(after.campaigns).some((k) => !/^(rd|ma|hn|ph|x)-[a-z0-9]+$/.test(k)), false);
+  assert.strictEqual((await fetch(`${ORIGIN}/stats.json`)).status, 404);
+  const pulse = await (await fetch(`${ORIGIN}/api/pulse`)).json();
+  assert.deepStrictEqual(Object.keys(pulse), ['n']);   // the public endpoint gains nothing
+});

@@ -79,10 +79,17 @@ ufw --force enable >/dev/null
 
 # ---- start
 echo "==> Starting"
+mkdir -p /etc/caddy/agent.d   # the Caddyfile imports the agent's route from here (empty if not installed)
+
 systemctl daemon-reload
 systemctl enable neversaved >/dev/null 2>&1
 systemctl restart neversaved       # note: a restart wipes all rooms in memory, by design
 systemctl reload caddy || systemctl restart caddy
+
+# If the promo agent is installed, update it with this release too.
+if [ -f /etc/neversaved-agent/agent.env ] && [ -d "$SRC_DIR/agent" ]; then
+  bash "$SRC_DIR/deploy/agent-setup.sh" "$DOMAIN" --update
+fi
 
 sleep 2
 if curl -fsS -o /dev/null http://127.0.0.1:8080/; then

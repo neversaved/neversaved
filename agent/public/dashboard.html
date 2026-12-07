@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>NeverSaved · promo agent</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <h1>NeverSaved <em>promo agent</em></h1>
+  <div class="status">
+    <span id="state-pill" class="pill">…</span>
+    <button id="btn-pause" type="button">…</button>
+    <button id="btn-run" type="button" class="primary">Research now</button>
+  </div>
+</header>
+
+<main>
+  <section class="cards" id="cards"></section>
+
+  <section>
+    <div class="tabs" role="tablist">
+      <button type="button" data-tab="queue" class="on">Approval queue <span id="n-pending"></span></button>
+      <button type="button" data-tab="done">Posted &amp; results</button>
+      <button type="button" data-tab="log">Activity log</button>
+      <button type="button" data-tab="days">Daily totals</button>
+      <button type="button" data-tab="settings">Settings</button>
+    </div>
+    <div id="tab-queue" class="tab"></div>
+    <div id="tab-done" class="tab" hidden></div>
+    <div id="tab-log" class="tab" hidden></div>
+    <div id="tab-days" class="tab" hidden></div>
+    <div id="tab-settings" class="tab" hidden>
+      <form id="settings" class="settings">
+        <label>Research every <input name="researchEveryHours" type="number" min="6" max="168"> hours</label>
+        <label>Most drafts waiting at once <input name="maxPendingDrafts" type="number" min="1" max="50"></label>
+        <label>Monthly Claude budget (estimate) $<input name="monthlyBudgetUsd" type="number" min="0" max="1000"></label>
+        <fieldset>
+          <legend>Reddit</legend>
+          <p class="hint">Always waits for your approval.</p>
+          <label>Posts per day <input name="perDay.reddit" type="number" min="0" max="10"></label>
+          <label>Minutes between posts <input name="minGapMinutes.reddit" type="number" min="30" max="1440"></label>
+        </fieldset>
+        <fieldset>
+          <legend>Mastodon</legend>
+          <label>Posting <select name="autonomy.mastodon">
+            <option value="approve">waits for my approval</option>
+            <option value="auto">low-risk posts go out on their own</option>
+          </select></label>
+          <p class="hint">"On their own" only works when the account's profile is marked as a bot (Preferences → Profile → "This is an automated account").</p>
+          <label>Posts per day <input name="perDay.mastodon" type="number" min="0" max="10"></label>
+          <label>Minutes between posts <input name="minGapMinutes.mastodon" type="number" min="30" max="1440"></label>
+        </fieldset>
+        <label class="wide">Note for the next research run <textarea name="focus" rows="3" maxlength="500" placeholder="e.g. focus on journalists and source protection this week"></textarea></label>
+        <button type="submit" class="primary">Save settings</button>
+        <span id="saved" class="hint" hidden>Saved.</span>
+      </form>
+    </div>
+  </section>
+</main>
+
+<template id="draft-tpl">
+  <article class="draft">
+    <div class="meta"></div>
+    <input class="title" maxlength="300" placeholder="Title">
+    <textarea class="body" rows="7"></textarea>
+    <details>
+      <summary>Why here, and what the rules say</summary>
+      <p class="why"></p>
+      <p class="rules"></p>
+      <ul class="sources"></ul>
+    </details>
+    <div class="actions"></div>
+  </article>
+</template>
+
+<script src="app.js"></script>
+</body>
+</html>

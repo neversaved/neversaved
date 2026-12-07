@@ -1,0 +1,330 @@
+'use strict';
+// NeverSaved promotion agent: researches where NeverSaved honestly fits, drafts posts for the
+// official accounts, and (after your approval, or on its own only where you allowed it) posts
+// them within daily limits. Private dashboard on 127.0.0.1; Caddy adds a password and a secret path.
+const http = require('http');
+const fs = require('fs');
+const path = require('path');
+const store = require('./lib/store');
+const stats = require('./lib/stats');
+const brain = require('./lib/brain');
+const connectors = require('./lib/connectors');
+
+const PORT = Number(process.env.AGENT_PORT) || 8090;
+const HOST = '127.0.0.1';
+const BASE_OK = /^\/[A-Za-z0-9_-]{16,128}$/.test(process.env.AGENT_BASE_PATH || '');
+const BASE = BASE_OK ? process.env.AGENT_BASE_PATH : '/agent';
+if (!BASE_OK && process.env.NODE_ENV === 'production') {
+  console.error('AGENT_BASE_PATH must be a long random path (see deploy/agent-setup.sh).');
+  process.exit(1);
+}
+const MASTODON_MAX = 500;
+const PREFIX = { reddit: 'rd', mastodon: 'ma', hackernews: 'hn', producthunt: 'ph' };
+const AUTO_PLATFORMS = ['reddit', 'mastodon'];
+
+// ---------------------------------------------------------------- research run
+let running = false;
+const month = () => stats.dayKey().slice(0, 7);
+
+function historyText() {
+  return store.drafts().filter((d) => d.status !== 'rejected').slice(-40)
+    .map((d) => `- ${d.platform}${d.target ? ' r/' + d.target : ''} ${d.kind}${d.replyToUrl ? ' ' + d.replyToUrl : ''}: ${d.title || d.body.slice(0, 80)}`)
+    .join('\n');
+}
+
+function normalize(raw) {
+  const platform = PREFIX[raw.platform] ? raw.platform : null;
+  if (!platform || typeof raw.body !== 'string' || !raw.body.trim()) return null;
+  const id = store.id();
+  const ref = `${PREFIX[platform]}-${id}`;
+  const link = `${brain.SITE}/?ref=${ref}`;
+  let body = raw.body.trim().slice(0, 10000);
+  if (!body.includes('{{LINK}}')) body = `${body}\n\n{{LINK}}`;
+  body = body.replace('{{LINK}}', '\u0000').replaceAll('{{LINK}}', '');
+  if (platform === 'mastodon') {
+    // Mastodon counts any link as 23 characters; keep the whole link and trim the words instead.
+    const room = MASTODON_MAX - 23;
+    const [before, after] = body.split('\u0000');
+    if (before.length + after.length > room) {
+      const cut = before.slice(0, Math.max(0, room - after.length - 2)).replace(/\s+\S*$/, '');
+      body = `${cut}… \u0000${after}`;
+    }
+  }
+  body = body.replace('\u0000', link);
+  const kind = raw.kind === 'reply' ? 'reply' : 'post';
+  const replyToUrl = /^https:\/\//.test(raw.replyToUrl || '') ? raw.replyToUrl.slice(0, 500) : '';
+  if (kind === 'reply' && !replyToUrl) return null;
+  return {
+    id, ref, link, platform, kind, replyToUrl,
+    target: String(raw.target || '').replace(/^\/?r\//, '').slice(0, 40),
+    title: String(raw.title || '').slice(0, 300),
+    body,
+    rationale: String(raw.rationale || '').slice(0, 2000),
+    rulesCheck: String(raw.rulesCheck || '').slice(0, 2000),
+    risk: ['low', 'medium', 'high'].includes(raw.risk) ? raw.risk : 'medium',
+    sources: (Array.isArray(raw.sources) ? raw.sources : []).filter((s) => /^https:\/\//.test(s)).slice(0, 8),
+    status: 'pending',
+    createdAt: new Date().toISOString(),
+  };
+}
+
+// Auto-posting only for plain text with our own link: no other links, no @mentions,
+// nothing that a page the model read could have slipped in to reach people.
+function safeForAuto(d) {
+  const links = d.body.match(/https?:\/\/\S+/g) || [];
+  return links.length === 1 && links[0] === d.link && !/@\w/.test(d.body) && d.body.length <= MASTODON_MAX;
+}
+
+async function runResearch(trigger) {
+  if (running) return { ok: false, why: 'A run is already going.' };
+  const s = store.settings();
+  if (!process.env.ANTHROPIC_API_KEY) return { ok: false, why: 'No ANTHROPIC_API_KEY in the secrets file.' };
+  const spent = store.spend().months[month()] || 0;
+  if (spent >= s.monthlyBudgetUsd) {
+    store.log('budget', `Skipped research: this month's estimate $${spent.toFixed(2)} reached the $${s.monthlyBudgetUsd} budget.`);
+    return { ok: false, why: 'Monthly budget reached.' };
+  }
+  const pending = store.drafts().filter((d) => d.status === 'pending').length;
+  const room = s.maxPendingDrafts - pending;
+  if (room <= 0) {
+    store.log('research', 'Skipped research: the approval queue is full.');
+    return { ok: false, why: 'Approval queue is full. Approve or reject some drafts first.' };
+  }
+  running = true;
+  store.log('research', `Research started (${trigger}).`);
+  const meter = { usd: 0 };
+  try {
+    const r = await brain.research({ focus: s.focus, history: historyText(), today: stats.dayKey(), meter });
+    if (!r.notes) throw new Error('No research notes came back.');
+    const d = await brain.draft({ notes: r.notes, max: Math.min(room, 6), meter });
+    const fresh = d.drafts.map(normalize).filter(Boolean);
+    const autoMasto = s.autonomy.mastodon === 'auto' && connectors.configured().mastodon && (await connectors.mastodonIsBot().catch(() => false));
+    for (const x of fresh) {
+      if (autoMasto && x.platform === 'mastodon' && x.kind === 'post' && x.risk === 'low' && safeForAuto(x)) {
+        x.status = 'approved';
+        x.approvedBy = 'agent (auto, bot account)';
+      }
+    }
+    store.saveDrafts([...store.drafts(), ...fresh]);
+    for (const x of fresh) store.log('draft', `Drafted ${x.platform}${x.target ? ' r/' + x.target : ''} ${x.kind} [${x.ref}]${x.status === 'approved' ? ' (auto-approved)' : ''}`, { draft: x.id });
+    store.log('research', `Research finished: ${fresh.length} new draft(s), about $${meter.usd.toFixed(2)}.`);
+    return { ok: true, drafts: fresh.length };
+  } catch (err) {
+    store.log('error', `Research failed: ${err.message} (spent about $${meter.usd.toFixed(2)})`);
+    return { ok: false, why: err.message };
+  } finally {
+    store.addSpend(meter.usd, month());
+    running = false;
+  }
+}
+
+// ---------------------------------------------------------------- posting (approved drafts only)
+function postedToday(platform) {
+  const today = stats.dayKey();
+  return store.drafts().filter((d) => d.platform === platform && d.status === 'posted' && d.postedAt && stats.dayKey(new Date(d.postedAt)) === today).length;
+}
+function lastPostAt(platform) {
+  const t = store.drafts().filter((d) => d.platform === platform && d.postedAt).map((d) => Date.parse(d.postedAt));
+  return t.length ? Math.max(...t) : 0;
+}
+function duplicate(d) {
+  const month = Date.now() - 30 * 86400e3;
+  return store.drafts().some((x) => x.id !== d.id && x.status === 'posted' && x.platform === d.platform && Date.parse(x.postedAt) > month &&
+    ((d.replyToUrl && x.replyToUrl === d.replyToUrl) || (d.kind === 'post' && x.kind === 'post' && d.platform === 'reddit' && x.target.toLowerCase() === d.target.toLowerCase())));
+}
+
+let posting = false;
+async function postDue() {
+  if (posting) return;
+  const s = store.settings();
+  if (s.paused) return;
+  posting = true;
+  try {
+    const ready = connectors.configured();
+    for (const platform of AUTO_PLATFORMS) {
+      if (!ready[platform]) continue;
+      if (postedToday(platform) >= s.perDay[platform]) continue;
+      if (Date.now() - lastPostAt(platform) < s.minGapMinutes[platform] * 60e3) continue;
+      const d = store.drafts().find((x) => x.platform === platform && x.status === 'approved');
+      if (!d) continue;
+      if (duplicate(d)) {
+        store.updateDraft(d.id, (x) => { x.status = 'failed'; x.error = 'Already posted there in the last 30 days'; });
+        store.log('skip', `Skipped [${d.ref}]: already posted to the same place in the last 30 days.`, { draft: d.id });
+        continue;
+      }
+      store.updateDraft(d.id, (x) => { x.status = 'posting'; });
+      try {
+        const url = await connectors.POSTERS[platform](d, d.body);
+        store.updateDraft(d.id, (x) => { x.status = 'posted'; x.postedAt = new Date().toISOString(); x.postedUrl = url || ''; });
+        store.log('posted', `Posted to ${platform}${d.target ? ' r/' + d.target : ''} [${d.ref}] ${url || ''}`, { draft: d.id });
+      } catch (err) {
+        store.updateDraft(d.id, (x) => { x.status = 'failed'; x.error = err.message; x.postedAt = new Date().toISOString(); });
+        store.log('error', `Posting [${d.ref}] to ${platform} failed: ${err.message}`, { draft: d.id });
+      }
+    }
+  } finally {
+    posting = false;
+  }
+}
+
+// ---------------------------------------------------------------- schedule
+function lastResearchAt() {
+  const e = store.recentLog(500).find((x) => x.kind === 'research' && /^Research started/.test(x.msg));
+  return e ? Date.parse(e.t) : 0;
+}
+let lastAttempt = 0; // a skipped run (budget, full queue) waits a full period too, instead of retrying every 5 min
+let statsFailing = false;
+function tick() {
+  stats.poll().then(() => { statsFailing = false; }).catch((err) => {
+    if (!statsFailing) store.log('error', `Reading NeverSaved totals failed: ${err.message}`);
+    statsFailing = true;
+  });
+  const s = store.settings();
+  if (!s.paused && Date.now() - Math.max(lastResearchAt(), lastAttempt) > s.researchEveryHours * 3600e3) {
+    lastAttempt = Date.now();
+    runResearch('scheduled');
+  }
+  postDue().catch(() => {});
+}
+
+// ---------------------------------------------------------------- http
+const PUBLIC = path.join(__dirname, 'public');
+const ASSETS = { '/': ['dashboard.html', 'text/html; charset=utf-8'], '/app.js': ['dashboard.js', 'text/javascript; charset=utf-8'], '/style.css': ['dashboard.css', 'text/css; charset=utf-8'] };
+
+function headers(res) {
+  res.setHeader('Content-Security-Policy', "default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'");
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('Referrer-Policy', 'no-referrer');
+  res.setHeader('X-Robots-Tag', 'noindex, nofollow');
+  res.setHeader('Cache-Control', 'no-store');
+}
+function json(res, code, obj) {
+  res.writeHead(code, { 'Content-Type': 'application/json; charset=utf-8' });
+  res.end(JSON.stringify(obj));
+}
+function readBody(req) {
+  return new Promise((resolve, reject) => {
+    let body = '';
+    req.on('data', (c) => { body += c; if (body.length > 65536) { reject(new Error('too big')); req.destroy(); } });
+    req.on('end', () => { try { resolve(JSON.parse(body || '{}')); } catch (e) { reject(e); } });
+  });
+}
+// Writes need a custom header (browsers can't send it cross-site without a preflight we never
+// answer) and, when an Origin is sent, it must be this host.
+function trustedWrite(req) {
+  if (req.headers['x-ns-agent'] !== '1') return false;
+  const o = req.headers.origin;
+  if (!o) return true;
+  try { return new URL(o).host === req.headers.host; } catch { return false; }
+}
+
+function state() {
+  const s = store.readJson('stats.json', { days: {}, live: null });
+  const tags = stats.byTag();
+  return {
+    tz: stats.TZ,
+    model: brain.MODEL,
+    running,
+    settings: store.settings(),
+    configured: { ...connectors.configured(), anthropic: !!process.env.ANTHROPIC_API_KEY, stats: !!process.env.NEVERSAVED_STATS_URL },
+    spend: { month: month(), usd: store.spend().months[month()] || 0 },
+    drafts: store.drafts().slice(-150).reverse().map((d) => ({ ...d, results: tags[d.ref] || { visits: 0, rooms: 0 } })),
+    log: store.recentLog(150),
+    days: Object.entries(s.days).sort(([a], [b]) => (a < b ? 1 : -1)).slice(0, 30).map(([day, v]) => ({ day, visits: v.visits, rooms: v.rooms, joins: v.joins })),
+    live: s.live,
+    postedToday: Object.fromEntries(AUTO_PLATFORMS.map((p) => [p, postedToday(p)])),
+  };
+}
+
+async function handleApi(req, res, p) {
+  if (req.method === 'GET' && p === '/api/state') return json(res, 200, state());
+  if (req.method !== 'POST') return json(res, 405, { error: 'method' });
+  if (!trustedWrite(req)) return json(res, 403, { error: 'origin' });
+  let body;
+  try { body = (await readBody(req)) || {}; } catch { return json(res, 400, { error: 'bad' }); }
+  if (typeof body !== 'object') return json(res, 400, { error: 'bad' });
+
+  if (p === '/api/settings') {
+    const before = store.settings();
+    const after = store.saveSettings(body || {});
+    if (before.paused !== after.paused) store.log('settings', after.paused ? 'Paused by you.' : 'Resumed by you.');
+    else store.log('settings', 'Settings changed by you.');
+    return json(res, 200, { ok: true });
+  }
+  if (p === '/api/run') {
+    runResearch('by you'); // runs in the background; the dashboard polls
+    return json(res, 202, { ok: true });
+  }
+  const m = p.match(/^\/api\/drafts\/([a-z0-9]{1,16})\/(approve|reject|edit|posted|retry)$/);
+  if (!m) return json(res, 404, { error: 'none' });
+  const [, draftId, action] = m;
+  const d = store.drafts().find((x) => x.id === draftId);
+  if (!d) return json(res, 404, { error: 'none' });
+
+  if (action === 'edit') {
+    if (!['pending', 'failed'].includes(d.status)) return json(res, 409, { error: 'state' });
+    store.updateDraft(draftId, (x) => {
+      if (typeof body.body === 'string') x.body = body.body.slice(0, 10000);
+      if (typeof body.title === 'string') x.title = body.title.slice(0, 300);
+      if (typeof body.target === 'string' && x.platform === 'reddit') x.target = body.target.replace(/^\/?r\//, '').slice(0, 40);
+      x.edited = true;
+    });
+    store.log('edit', `You edited [${d.ref}].`, { draft: draftId });
+  } else if (action === 'approve') {
+    if (d.status !== 'pending') return json(res, 409, { error: 'state' });
+    if (!AUTO_PLATFORMS.includes(d.platform) || (d.platform === 'mastodon' && d.kind === 'reply')) {
+      return json(res, 400, { error: 'manual', why: 'Post this one yourself, then press "Mark posted".' });
+    }
+    store.updateDraft(draftId, (x) => { x.status = 'approved'; x.approvedBy = 'you'; });
+    store.log('approve', `You approved [${d.ref}] for ${d.platform}.`, { draft: draftId });
+    postDue().catch(() => {});
+  } else if (action === 'reject') {
+    if (!['pending', 'approved', 'failed'].includes(d.status)) return json(res, 409, { error: 'state' });
+    store.updateDraft(draftId, (x) => { x.status = 'rejected'; });
+    store.log('reject', `You rejected [${d.ref}].`, { draft: draftId });
+  } else if (action === 'retry') {
+    if (d.status !== 'failed') return json(res, 409, { error: 'state' });
+    store.updateDraft(draftId, (x) => { x.status = 'approved'; x.error = ''; });
+    store.log('approve', `You re-queued [${d.ref}].`, { draft: draftId });
+  } else if (action === 'posted') {
+    if (!['pending', 'failed'].includes(d.status)) return json(res, 409, { error: 'state' });
+    const url = /^https:\/\//.test(body.url || '') ? String(body.url).slice(0, 500) : '';
+    store.updateDraft(draftId, (x) => { x.status = 'posted'; x.postedAt = new Date().toISOString(); x.postedUrl = url; x.postedBy = 'you'; });
+    store.log('posted', `You posted [${d.ref}] by hand on ${d.platform} ${url}`, { draft: draftId });
+  }
+  return json(res, 200, { ok: true });
+}
+
+const server = http.createServer((req, res) => {
+  headers(res);
+  let p;
+  try { p = new URL(req.url, 'http://x').pathname; } catch { res.writeHead(400); return res.end(); }
+  if (p === BASE) { res.writeHead(302, { Location: BASE + '/' }); return res.end(); }
+  if (!p.startsWith(BASE + '/')) { res.writeHead(404); return res.end('Nothing here.'); }
+  p = p.slice(BASE.length) || '/';
+  if (p.startsWith('/api/')) {
+    return handleApi(req, res, p).catch((err) => { store.log('error', `Dashboard request failed: ${err.message}`); json(res, 500, { error: 'server' }); });
+  }
+  const a = ASSETS[p];
+  if (a && req.method === 'GET') {
+    res.writeHead(200, { 'Content-Type': a[1] });
+    return res.end(fs.readFileSync(path.join(PUBLIC, a[0])));
+  }
+  res.writeHead(404);
+  res.end('Nothing here.');
+});
+
+if (require.main === module) {
+  server.listen(PORT, HOST, () => {
+    // A post interrupted by a restart may or may not have gone out: never resend it by itself.
+    for (const d of store.drafts().filter((x) => x.status === 'posting')) {
+      store.updateDraft(d.id, (x) => { x.status = 'failed'; x.postedAt = x.postedAt || new Date().toISOString(); x.error = 'Interrupted while posting. Check the account before "Try again", or it may post twice.'; });
+      store.log('error', `Posting [${d.ref}] was interrupted by a restart.`, { draft: d.id });
+    }
+    store.log('start', `Agent started (model ${brain.MODEL}). Dashboard on ${HOST}:${PORT}${BASE}/`);
+    tick();
+    setInterval(tick, 5 * 60e3);
+  });
+}
+
+module.exports = { server, safeForAuto, normalize, runResearch, postDue, duplicate, state, BASE };
