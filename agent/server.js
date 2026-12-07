@@ -169,13 +169,96 @@ async function postDue() {
 
 // ---------------------------------------------------------------- schedule
 function lastResearchAt() {
-  const e = store.recentLog(500).find((x) => x.kind === 'research' && /^Research started/.test(x.msg));
+  const e = store.recentLog(5000).find((x) => x.kind === 'research' && /^Research started/.test(x.msg));
   return e ? Date.parse(e.t) : 0;
 }
+// ---------------------------------------------------------------- health (what the status panel shows)
+// Each item: state "ok" (green), "warn" (yellow: works, but look), "bad" (red: broken), "off" (grey: not set up, optional).
+const checks = { at: null, claude: null, reddit: null, mastodon: null };
+let lastStatsOk = 0;
+let lastStatsError = '';
+
+let checking = null;
+function runChecks() {
+  // One run at a time, and at most every 30 s, so a stuck button can't get the accounts rate-limited.
+  if (checking) return checking;
+  if (checks.at && Date.now() - Date.parse(checks.at) < 30e3) return Promise.resolve(checks);
+  checking = doChecks().finally(() => { checking = null; });
+  return checking;
+}
+async function doChecks() {
+  const out = { at: new Date().toISOString() };
+  if (!process.env.ANTHROPIC_API_KEY) out.claude = { state: 'bad', text: 'No key yet', fix: 'Add ANTHROPIC_API_KEY to the secrets file, then restart the agent.' };
+  else {
+    const r = await brain.checkKey();
+    out.claude = r.ok ? { state: 'ok', text: `Connected (${brain.MODEL})` } : r.ok === false ? { state: 'bad', text: 'Not working', fix: r.why } : { state: 'warn', text: 'Couldn\'t check', fix: r.why };
+  }
+  const ready = connectors.configured();
+  if (!ready.reddit) out.reddit = { state: 'off', text: 'Not set up (optional)', fix: 'Create the official Reddit account and a "script" app, then add the four REDDIT_ lines to the secrets file.' };
+  else {
+    try { await connectors.checkReddit(); out.reddit = { state: 'ok', text: `Signed in as u/${process.env.REDDIT_USERNAME}` }; }
+    catch (err) { out.reddit = { state: 'bad', text: 'Sign-in failed', fix: `${err.message}. Check the REDDIT_ lines in the secrets file (app id, secret, user name, password).` }; }
+  }
+  if (!ready.mastodon) out.mastodon = { state: 'off', text: 'Not set up (optional)', fix: 'Create the official Mastodon account and an app token, then add MASTODON_INSTANCE and MASTODON_TOKEN to the secrets file.' };
+  else {
+    try {
+      const me = await connectors.mastodonAccount();
+      const wantsAuto = store.settings().autonomy.mastodon === 'auto';
+      out.mastodon = wantsAuto && !me.bot
+        ? { state: 'warn', text: `Signed in as ${me.name}, but auto-posting is off`, fix: 'Auto-posting only works when the profile is marked "This is an automated account" (Mastodon → Preferences → Profile).' }
+        : { state: 'ok', text: `Signed in as ${me.name}${me.bot ? ' (bot account)' : ''}` };
+    } catch (err) { out.mastodon = { state: 'bad', text: 'Sign-in failed', fix: `${err.message}. Check MASTODON_INSTANCE and MASTODON_TOKEN in the secrets file.` }; }
+  }
+  Object.assign(checks, out);
+  return checks;
+}
+
+function health() {
+  const s = store.settings();
+  const items = [];
+  const push = (key, label, v) => items.push({ key, label, ...(v || { state: 'warn', text: 'Checking…' }) });
+
+  push('neversaved', 'NeverSaved totals', !process.env.NEVERSAVED_STATS_URL
+    ? { state: 'bad', text: 'Not linked', fix: 'Run deploy/agent-setup.sh again on the server.' }
+    : Date.now() - lastStatsOk < 15 * 60e3
+      ? { state: 'ok', text: 'Reading live totals. Last read', at: new Date(lastStatsOk).toISOString() }
+      : { state: 'bad', text: 'Can\'t read the totals', fix: `${lastStatsError || 'No answer from NeverSaved'}. Is NeverSaved running? On the server: sudo systemctl status neversaved` });
+  push('claude', 'Claude (research & drafts)', checks.claude);
+  push('reddit', 'Reddit account', checks.reddit);
+  push('mastodon', 'Mastodon account', checks.mastodon);
+
+  const last = store.recentLog(5000).find((e) => (e.kind === 'research' && /^Research (finished|started)/.test(e.msg)) || (e.kind === 'error' && /^Research failed/.test(e.msg)));
+  const nextAt = Math.max(lastResearchAt(), lastAttempt) + s.researchEveryHours * 3600e3;
+  push('schedule', 'Schedule', running ? { state: 'ok', text: 'Researching right now…' }
+    : s.paused ? { state: 'warn', text: 'Paused: it only researches when you press "Research now"', fix: 'Press Resume to let it research on its own every ' + s.researchEveryHours + ' hours.' }
+      : { state: 'ok', text: 'Running. Next research around', at: new Date(Math.max(nextAt, Date.now())).toISOString() });
+  push('lastrun', 'Last research', !last ? { state: 'off', text: 'Never run yet', fix: 'Press "Research now".' }
+    : last.kind === 'error' ? { state: 'bad', text: last.msg.replace(/^Research failed: /, 'Failed: '), fix: 'See the Activity log. If it mentions the key or credit, check console.anthropic.com → Billing.', at: last.t }
+      : /^Research started/.test(last.msg) && !running ? { state: 'warn', text: 'Started but never finished (the agent restarted?)', fix: 'Press "Research now" again.', at: last.t }
+        : { state: 'ok', text: last.msg, at: last.t });
+  const spent = store.spend().months[month()] || 0;
+  const cap = s.monthlyBudgetUsd;
+  push('budget', 'Monthly budget', spent >= cap ? { state: 'bad', text: `$${spent.toFixed(2)} of $${cap}: limit reached, research is stopped`, fix: 'Raise the budget in Settings, or wait for next month.' }
+    : spent >= cap * 0.8 ? { state: 'warn', text: `$${spent.toFixed(2)} of $${cap} used (over 80%)` }
+      : { state: 'ok', text: `$${spent.toFixed(2)} of $${cap} used this month` });
+
+  const drafts = store.drafts();
+  const needs = [];
+  const pending = drafts.filter((d) => d.status === 'pending').length;
+  const failed = drafts.filter((d) => d.status === 'failed').length;
+  const approvedWaiting = drafts.filter((d) => d.status === 'approved').length;
+  if (pending) needs.push({ state: 'warn', text: `${pending} draft${pending > 1 ? 's' : ''} waiting for your approval`, tab: 'queue' });
+  if (failed) needs.push({ state: 'bad', text: `${failed} post${failed > 1 ? 's' : ''} failed: open it to see why`, tab: 'queue' });
+  if (approvedWaiting && s.paused) needs.push({ state: 'warn', text: `${approvedWaiting} approved post${approvedWaiting > 1 ? 's are' : ' is'} waiting because the agent is paused`, tab: 'queue' });
+  for (const i of items) if (i.state === 'bad') needs.push({ state: 'bad', text: `${i.label}: ${i.text}`, tab: 'status' });
+  return { items, needs, checkedAt: checks.at };
+}
+
 let lastAttempt = 0; // a skipped run (budget, full queue) waits a full period too, instead of retrying every 5 min
 let statsFailing = false;
 function tick() {
-  stats.poll().then(() => { statsFailing = false; }).catch((err) => {
+  stats.poll().then(() => { statsFailing = false; lastStatsOk = Date.now(); lastStatsError = ''; }).catch((err) => {
+    lastStatsError = err.message;
     if (!statsFailing) store.log('error', `Reading NeverSaved totals failed: ${err.message}`);
     statsFailing = true;
   });
@@ -233,6 +316,7 @@ function state() {
     days: Object.entries(s.days).sort(([a], [b]) => (a < b ? 1 : -1)).slice(0, 30).map(([day, v]) => ({ day, visits: v.visits, rooms: v.rooms, joins: v.joins })),
     live: s.live,
     postedToday: Object.fromEntries(AUTO_PLATFORMS.map((p) => [p, postedToday(p)])),
+    health: health(),
   };
 }
 
@@ -249,6 +333,10 @@ async function handleApi(req, res, p) {
     const after = store.saveSettings(body || {});
     if (before.paused !== after.paused) store.log('settings', after.paused ? 'Paused by you.' : 'Resumed by you.');
     else store.log('settings', 'Settings changed by you.');
+    return json(res, 200, { ok: true });
+  }
+  if (p === '/api/check') {
+    await runChecks();
     return json(res, 200, { ok: true });
   }
   if (p === '/api/run') {
@@ -323,8 +411,10 @@ if (require.main === module) {
     }
     store.log('start', `Agent started (model ${brain.MODEL}). Dashboard on ${HOST}:${PORT}${BASE}/`);
     tick();
+    runChecks().catch(() => {});
+    setInterval(() => runChecks().catch(() => {}), 60 * 60e3); // re-test the connections every hour
     setInterval(tick, 5 * 60e3);
   });
 }
 
-module.exports = { server, safeForAuto, normalize, runResearch, postDue, duplicate, state, BASE };
+module.exports = { server, health, runChecks, safeForAuto, normalize, runResearch, postDue, duplicate, state, BASE };

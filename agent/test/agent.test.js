@@ -128,3 +128,18 @@ test('auto-posting only for plain text with our own link', () => {
   const mention = app.normalize({ platform: 'mastodon', kind: 'post', body: 'hi @someone {{LINK}}', risk: 'low' });
   assert.strictEqual(app.safeForAuto(mention), false);
 });
+
+test('status panel: missing key is red, optional accounts grey, waiting drafts listed', async () => {
+  await app.runChecks();
+  const h = app.health();
+  const by = Object.fromEntries(h.items.map((i) => [i.key, i]));
+  assert.strictEqual(by.claude.state, 'bad');
+  assert.ok(by.claude.fix.includes('ANTHROPIC_API_KEY'));
+  assert.strictEqual(by.reddit.state, 'off');
+  assert.strictEqual(by.mastodon.state, 'off');
+  assert.strictEqual(by.neversaved.state, 'bad');
+  assert.strictEqual(by.schedule.state, 'warn'); // paused
+  assert.ok(h.needs.some((n) => n.state === 'bad' && n.text.startsWith('Claude')));
+  const s = await (await fetch(`${base}/api/state`)).json();
+  assert.strictEqual(JSON.stringify(s.health).includes('sk-ant'), false);
+});

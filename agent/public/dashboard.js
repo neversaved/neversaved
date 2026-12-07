@@ -44,7 +44,6 @@
     const t = S.days[0] || { visits: 0, rooms: 0, joins: 0 };
     const week = S.days.slice(0, 7).reduce((a, d) => ({ visits: a.visits + d.visits, rooms: a.rooms + d.rooms }), { visits: 0, rooms: 0 });
     const fromPosts = S.drafts.reduce((a, d) => ({ visits: a.visits + d.results.visits, rooms: a.rooms + d.results.rooms }), { visits: 0, rooms: 0 });
-    const missing = Object.entries({ anthropic: 'Claude key', reddit: 'Reddit', mastodon: 'Mastodon', stats: 'NeverSaved totals' }).filter(([k]) => !S.configured[k]).map(([, v]) => v);
     const cards = [
       [S.live ? S.live.peopleNow : '–', 'people in rooms now'],
       [t.visits, 'visits today'],
@@ -55,8 +54,32 @@
       [`$${S.spend.usd.toFixed(2)}`, `Claude spend ${S.spend.month} (of $${S.settings.monthlyBudgetUsd})`, S.spend.usd >= S.settings.monthlyBudgetUsd],
       [`${S.postedToday.reddit}/${S.settings.perDay.reddit} · ${S.postedToday.mastodon}/${S.settings.perDay.mastodon}`, 'posted today: Reddit · Mastodon'],
     ];
-    if (missing.length) cards.push(['!', `Not set up yet: ${missing.join(', ')}`, true]);
     $('#cards').replaceChildren(...cards.map(([v, l, warn]) => el('div', { class: `card${warn ? ' warn' : ''}` }, [el('b', { text: v }), el('span', { text: l })])));
+  }
+
+  // ---------------------------------------------------------------- status lights + "needs you"
+  function openTab(name) {
+    if (name === 'status') return $('.status-panel').scrollIntoView({ behavior: 'smooth' });
+    const b = document.querySelector(`[data-tab="${name}"]`);
+    if (b) { b.click(); b.scrollIntoView({ behavior: 'smooth', block: 'start' }); }
+  }
+  function renderHealth() {
+    const h = S.health;
+    $('#status-list').replaceChildren(...h.items.map((i) => el('li', { class: i.state }, [
+      el('span', { class: `dot ${i.state}`, title: i.state }),
+      el('span', { class: 'label', text: i.label }),
+      el('span', { class: 'text', text: i.at ? `${i.text} ${fmt(i.at)}` : i.text }),
+      i.fix && i.state !== 'ok' ? el('span', { class: 'fix', text: `→ ${i.fix}` }) : null,
+    ])));
+    $('#checked').textContent = h.checkedAt ? `Connections tested ${fmt(h.checkedAt)}` : 'Testing connections…';
+    const box = $('#needs');
+    if (!h.needs.length) {
+      box.replaceChildren(el('div', { class: 'allgood' }, [el('span', { class: 'dot ok' }), 'All good. Nothing needs you right now.']));
+    } else {
+      box.replaceChildren(...h.needs.map((n) => el('button', { type: 'button', class: n.state, onclick: () => openTab(n.tab) }, [el('span', { class: `dot ${n.state}` }), n.text])));
+    }
+    const bad = h.items.some((i) => i.state === 'bad') || h.needs.length;
+    document.title = `${bad ? `(${h.needs.length}) ` : ''}NeverSaved · promo agent`;
   }
 
   // ---------------------------------------------------------------- queue
@@ -171,7 +194,7 @@
 
   async function refresh() {
     S = await api('state');
-    renderTop(); renderQueue(); renderDone(); renderLog(); renderDays(); fillSettings();
+    renderTop(); renderHealth(); renderQueue(); renderDone(); renderLog(); renderDays(); fillSettings();
   }
 
   // ---------------------------------------------------------------- events
@@ -181,6 +204,12 @@
       for (const t of document.querySelectorAll('.tab')) t.hidden = t.id !== `tab-${b.dataset.tab}`;
     });
   }
+  $('#btn-check').addEventListener('click', async (e) => {
+    e.target.disabled = true;
+    $('#checked').textContent = 'Testing connections…';
+    try { await api('check', {}); await refresh(); } catch (err) { alert(err.message); }
+    e.target.disabled = false;
+  });
   $('#btn-pause').addEventListener('click', async () => { await api('settings', { paused: !S.settings.paused }); refresh(); });
   $('#btn-run').addEventListener('click', async () => {
     $('#btn-run').disabled = true;

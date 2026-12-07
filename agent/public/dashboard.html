@@ -18,6 +18,18 @@
 </header>
 
 <main>
+  <section id="needs" class="needs" aria-live="polite"></section>
+
+  <section class="status-panel" aria-label="Connections and status">
+    <div class="status-head">
+      <h2>Status</h2>
+      <span id="checked" class="hint"></span>
+      <button id="btn-check" type="button">Check again</button>
+    </div>
+    <ul id="status-list" class="status-list"></ul>
+    <p class="legend"><span class="dot ok"></span> working <span class="dot warn"></span> works, worth a look <span class="dot bad"></span> broken, needs you <span class="dot off"></span> not set up (optional)</p>
+  </section>
+
   <section class="cards" id="cards"></section>
 
   <section>

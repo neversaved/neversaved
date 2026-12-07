@@ -83,14 +83,25 @@ function mastoBase() {
   return inst;
 }
 
-async function mastodonIsBot() {
+async function checkReddit() {
+  const cached = redditToken;
+  redditToken = null; // sign in fresh, so a changed password shows up
+  try { await redditAuth(); } catch (err) { redditToken = cached; throw err; }
+  return { ok: true };
+}
+
+async function mastodonAccount() {
   const res = await fetch(`${mastoBase()}/api/v1/accounts/verify_credentials`, {
     headers: { Authorization: `Bearer ${process.env.MASTODON_TOKEN}` },
     signal: T(),
   });
-  if (!res.ok) throw new Error(`Mastodon sign-in failed (${res.status})`);
+  if (!res.ok) throw new Error(res.status === 401 ? 'The token was rejected' : `Mastodon answered ${res.status}`);
   const me = await res.json();
-  return me.bot === true;
+  return { name: `@${me.acct}`, bot: me.bot === true };
+}
+
+async function mastodonIsBot() {
+  return (await mastodonAccount()).bot;
 }
 
 async function postMastodon(d, text) {
@@ -112,4 +123,4 @@ async function postMastodon(d, text) {
 
 const POSTERS = { reddit: postReddit, mastodon: postMastodon };
 
-module.exports = { configured, POSTERS, mastodonIsBot, redditThingFromUrl };
+module.exports = { configured, POSTERS, mastodonIsBot, mastodonAccount, checkReddit, redditThingFromUrl };

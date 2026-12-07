@@ -173,4 +173,17 @@ ${notes}`,
   return { drafts: Array.isArray(parsed.drafts) ? parsed.drafts : [] };
 }
 
-module.exports = { research, draft, Refused, MODEL, SITE, costOf };
+// Free check that the key works and can use the model (no tokens are spent).
+async function checkKey() {
+  try {
+    await anthropic().models.retrieve(MODEL);
+    return { ok: true };
+  } catch (err) {
+    if (err instanceof Anthropic.AuthenticationError) return { ok: false, why: 'The key was rejected. Make a new key and paste it into the secrets file.' };
+    if (err instanceof Anthropic.PermissionDeniedError) return { ok: false, why: 'The key works but has no access to this model.' };
+    if (err instanceof Anthropic.NotFoundError) return { ok: false, why: `Model ${MODEL} not found for this key.` };
+    return { ok: null, why: `Couldn't reach Claude just now (${err.status || err.message}). Will check again.` };
+  }
+}
+
+module.exports = { research, draft, checkKey, Refused, MODEL, SITE, costOf };
