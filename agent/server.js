@@ -63,6 +63,8 @@ function normalize(raw) {
     rulesCheck: String(raw.rulesCheck || '').slice(0, 2000),
     risk: ['low', 'medium', 'high'].includes(raw.risk) ? raw.risk : 'medium',
     sources: (Array.isArray(raw.sources) ? raw.sources : []).filter((s) => /^https:\/\//.test(s)).slice(0, 8),
+    // Mastodon posts carry the "Let's chat" card by default; you can switch to the bare logo or none.
+    image: platform === 'mastodon' && kind === 'post' ? (connectors.IMAGE_KEYS.includes(raw.image) ? raw.image : 'card') : '',
     status: 'pending',
     createdAt: new Date().toISOString(),
   };
@@ -355,6 +357,7 @@ async function handleApi(req, res, p) {
       if (typeof body.body === 'string') x.body = body.body.slice(0, 10000);
       if (typeof body.title === 'string') x.title = body.title.slice(0, 300);
       if (typeof body.target === 'string' && x.platform === 'reddit') x.target = body.target.replace(/^\/?r\//, '').slice(0, 40);
+      if (x.platform === 'mastodon' && x.kind === 'post' && (body.image === '' || connectors.IMAGE_KEYS.includes(body.image))) x.image = body.image;
       x.edited = true;
     });
     store.log('edit', `You edited [${d.ref}].`, { draft: draftId });
@@ -397,6 +400,10 @@ const server = http.createServer((req, res) => {
   if (a && req.method === 'GET') {
     res.writeHead(200, { 'Content-Type': a[1] });
     return res.end(fs.readFileSync(path.join(PUBLIC, a[0])));
+  }
+  const img = p.match(/^\/media\/([a-z]+)\.png$/);
+  if (img && req.method === 'GET') {
+    try { const f = connectors.imageFile(img[1]); if (f) { res.writeHead(200, { 'Content-Type': 'image/png' }); return res.end(fs.readFileSync(f.path)); } } catch { /* fall through to 404 */ }
   }
   res.writeHead(404);
   res.end('Nothing here.');

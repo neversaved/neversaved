@@ -106,11 +106,24 @@
       f.addEventListener('input', () => editing.add(d.id));
       if (!['pending', 'failed'].includes(d.status)) f.readOnly = true;
     }
+    // Image picker (Mastodon only — it posts native images; other platforms show the card via the link)
+    const imgpick = $('.imgpick', n);
+    const image = $('.image', n);
+    const thumb = $('.thumb', n);
+    const editable = ['pending', 'failed'].includes(d.status);
+    if (d.platform === 'mastodon' && d.kind === 'post') {
+      imgpick.hidden = false;
+      image.value = d.image || '';
+      const showThumb = () => { if (image.value) { thumb.src = `media/${image.value}.png`; thumb.hidden = false; } else thumb.hidden = true; };
+      showThumb();
+      image.disabled = !editable;
+      image.addEventListener('change', () => { editing.add(d.id); showThumb(); });
+    }
     const act = (label, fn, cls) => el('button', { type: 'button', class: cls || '', text: label, onclick: async (e) => {
       e.target.disabled = true;
       try { await fn(); editing.delete(d.id); await refresh(); } catch (err) { alert(err.message); e.target.disabled = false; }
     } });
-    const save = () => api(`drafts/${d.id}/edit`, { title: title.value, body: $('.body', n).value });
+    const save = () => api(`drafts/${d.id}/edit`, { title: title.value, body: $('.body', n).value, ...(d.platform === 'mastodon' ? { image: image.value } : {}) });
     const actions = $('.actions', n);
     const add = actions.append.bind(actions);
     actions.append = (...kids) => add(...kids.filter(Boolean)); // skip empty links

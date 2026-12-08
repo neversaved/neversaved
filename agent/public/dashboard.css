@@ -60,6 +60,9 @@ h2 { margin: 0; font: 600 16px/1.2 system-ui, sans-serif; }
   width: 100%; background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; margin-bottom: 8px;
 }
 .draft textarea { resize: vertical; }
+.imgpick { display: block; font-size: 13px; color: var(--dim); margin-bottom: 8px; }
+.imgpick select { width: auto; display: inline-block; margin: 0 0 0 8px; }
+.imgpick .thumb { display: block; margin-top: 8px; max-width: 320px; width: 100%; border: 1px solid var(--line); border-radius: 8px; }
 .draft details { font-size: 14px; color: var(--dim); margin-bottom: 8px; }
 .draft details a { color: var(--accent); word-break: break-all; }
 .actions { display: flex; flex-wrap: wrap; gap: 8px; }

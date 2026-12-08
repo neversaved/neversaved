@@ -143,3 +143,24 @@ test('status panel: missing key is red, optional accounts grey, waiting drafts l
   const s = await (await fetch(`${base}/api/state`)).json();
   assert.strictEqual(JSON.stringify(s.health).includes('sk-ant'), false);
 });
+
+test('mastodon posts default to the card image; the picker and media route work', async () => {
+  const m = app.normalize({ platform: 'mastodon', kind: 'post', body: 'hi {{LINK}}', risk: 'low' });
+  assert.strictEqual(m.image, 'card');
+  const r = app.normalize({ platform: 'reddit', kind: 'post', target: 'privacy', title: 't', body: 'b {{LINK}}', risk: 'low' });
+  assert.strictEqual(r.image, '');
+  const rep = app.normalize({ platform: 'mastodon', kind: 'reply', replyToUrl: 'https://mastodon.social/@x/1', body: 'b {{LINK}}', risk: 'low' });
+  assert.strictEqual(rep.image, '');
+  store.saveDrafts([...store.drafts(), m]);
+  assert.strictEqual((await post(`drafts/${m.id}/edit`, { image: 'logo' })).status, 200);
+  assert.strictEqual(store.drafts().find((x) => x.id === m.id).image, 'logo');
+  assert.strictEqual((await post(`drafts/${m.id}/edit`, { image: 'bogus' })).status, 200);
+  assert.strictEqual(store.drafts().find((x) => x.id === m.id).image, 'logo'); // unchanged
+  const png = await fetch(`${base}/media/logo.png`);
+  assert.strictEqual(png.status, 200);
+  assert.strictEqual(png.headers.get('content-type'), 'image/png');
+  assert.strictEqual((await fetch(`${base}/media/evil.png`)).status, 404);
+  // A made-up key must not crash the process (inherited Object props like "constructor").
+  assert.strictEqual((await fetch(`${base}/media/constructor.png`)).status, 404);
+  assert.strictEqual((await fetch(`${base}/media/logo.png`)).status, 200); // still alive after
+});

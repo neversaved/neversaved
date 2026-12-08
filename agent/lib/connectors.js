@@ -2,7 +2,24 @@
 // Posting to the official accounts. Credentials come only from the environment (the server's
 // secrets file); they are never shown on the dashboard, logged, or sent anywhere but the
 // platform they belong to.
+const fs = require('fs');
+const path = require('path');
 const UA = process.env.REDDIT_USER_AGENT || 'server:neversaved-promo:1.0 (by /u/' + (process.env.REDDIT_USERNAME || 'unknown') + ')';
+
+// Images a post can carry. Bundled with the agent, each with alt text for screen readers.
+const MEDIA_DIR = path.join(__dirname, '..', 'public', 'media');
+const IMAGES = {
+  logo: { file: 'logo.png', alt: 'The NeverSaved logo: an eye with a line through it.' },
+  card: { file: 'card.png', alt: "NeverSaved — Let's chat. Anonymous, encrypted, never saved." },
+};
+const IMAGE_KEYS = Object.keys(IMAGES);
+function imageFile(key) {
+  if (!Object.prototype.hasOwnProperty.call(IMAGES, key)) return null;
+  const m = IMAGES[key];
+  const p = path.join(MEDIA_DIR, m.file);
+  return fs.existsSync(p) ? { path: p, alt: m.alt } : null;
+}
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 function configured() {
   const e = process.env;
@@ -104,8 +121,41 @@ async function mastodonIsBot() {
   return (await mastodonAccount()).bot;
 }
 
+// Upload an image to Mastodon and return its media id (small images finish at once; a larger
+// one answers 202 and we wait for it to process).
+async function uploadMastodonMedia(key) {
+  const img = imageFile(key);
+  if (!img) throw new Error(`The "${key}" image is missing on the server`);
+  const form = new FormData();
+  form.append('file', new Blob([fs.readFileSync(img.path)], { type: 'image/png' }), 'neversaved.png');
+  form.append('description', img.alt);
+  const res = await fetch(`${mastoBase()}/api/v2/media`, {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${process.env.MASTODON_TOKEN}` },
+    signal: T(),
+    body: form,
+  });
+  const data = await readJson(res);
+  if (res.status !== 200 && res.status !== 202) throw new Error(`Mastodon wouldn't take the image (${res.status})`);
+  if (res.status === 202) { // still processing
+    let ready = false;
+    for (let i = 0; i < 15 && !ready; i++) {
+      await sleep(1000);
+      const r = await fetch(`${mastoBase()}/api/v1/media/${data.id}`, { headers: { Authorization: `Bearer ${process.env.MASTODON_TOKEN}` }, signal: T() });
+      if (r.status === 200) ready = true;
+    }
+    if (!ready) throw new Error('Mastodon is still processing the image; try again in a moment');
+  }
+  return data.id;
+}
+
 async function postMastodon(d, text) {
   if (d.kind === 'reply') throw new Error('Mastodon replies are posted by hand from the dashboard');
+  const body = new URLSearchParams({ status: text, visibility: 'public', language: 'en' });
+  if (d.image) {
+    const id = await uploadMastodonMedia(d.image);
+    if (id) body.append('media_ids[]', id);
+  }
   const res = await fetch(`${mastoBase()}/api/v1/statuses`, {
     method: 'POST',
     headers: {
@@ -114,7 +164,7 @@ async function postMastodon(d, text) {
       'Idempotency-Key': `neversaved-${d.id}`, // a retry never double-posts
     },
     signal: T(),
-    body: new URLSearchParams({ status: text, visibility: 'public', language: 'en' }),
+    body,
   });
   const data = await readJson(res);
   if (!res.ok) throw new Error(`Mastodon said no (${res.status}): ${JSON.stringify(data).slice(0, 300)}`);
@@ -123,4 +173,4 @@ async function postMastodon(d, text) {
 
 const POSTERS = { reddit: postReddit, mastodon: postMastodon };
 
-module.exports = { configured, POSTERS, mastodonIsBot, mastodonAccount, checkReddit, redditThingFromUrl };
+module.exports = { configured, POSTERS, mastodonIsBot, mastodonAccount, checkReddit, redditThingFromUrl, IMAGE_KEYS, imageFile };
