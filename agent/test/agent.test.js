@@ -164,3 +164,13 @@ test('mastodon posts default to the card image; the picker and media route work'
   assert.strictEqual((await fetch(`${base}/media/constructor.png`)).status, 404);
   assert.strictEqual((await fetch(`${base}/media/logo.png`)).status, 200); // still alive after
 });
+
+test('a failed post does not block the next post (only real posts space them out)', () => {
+  const failed = app.normalize({ platform: 'mastodon', kind: 'post', body: 'x {{LINK}}', risk: 'low' });
+  failed.status = 'failed'; failed.postedAt = new Date().toISOString(); failed.error = 'nope';
+  const posted = app.normalize({ platform: 'mastodon', kind: 'post', body: 'y {{LINK}}', risk: 'low' });
+  posted.status = 'posted'; posted.postedAt = new Date(Date.now() - 3 * 3600e3).toISOString();
+  store.saveDrafts([...store.drafts(), failed, posted]);
+  // The gap must come from the real post 3h ago, not the failure just now.
+  assert.ok(Date.now() - app.lastPostAt('mastodon') >= 3 * 3600e3 - 5000);
+});

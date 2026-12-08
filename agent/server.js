@@ -126,7 +126,8 @@ function postedToday(platform) {
   return store.drafts().filter((d) => d.platform === platform && d.status === 'posted' && d.postedAt && stats.dayKey(new Date(d.postedAt)) === today).length;
 }
 function lastPostAt(platform) {
-  const t = store.drafts().filter((d) => d.platform === platform && d.postedAt).map((d) => Date.parse(d.postedAt));
+  // Only real posts space out the next one — a failed attempt must not hold the queue.
+  const t = store.drafts().filter((d) => d.platform === platform && d.status === 'posted' && d.postedAt).map((d) => Date.parse(d.postedAt));
   return t.length ? Math.max(...t) : 0;
 }
 function duplicate(d) {
@@ -424,4 +425,4 @@ if (require.main === module) {
   });
 }
 
-module.exports = { server, health, runChecks, safeForAuto, normalize, runResearch, postDue, duplicate, state, BASE };
+module.exports = { server, health, runChecks, safeForAuto, normalize, runResearch, postDue, duplicate, lastPostAt, state, BASE };
