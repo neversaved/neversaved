@@ -36,6 +36,7 @@ const DEFAULT_SETTINGS = {
   perDay: { reddit: 2, mastodon: 3 },
   minGapMinutes: { reddit: 180, mastodon: 120 },
   focus: '',                    // optional note from you to steer the next research run
+  redditUser: '',               // your Reddit handle, so "post to your profile" links can point at it
 };
 function settings() {
   const s = readJson('settings.json', {});
@@ -56,6 +57,7 @@ function saveSettings(patch) {
   set('maxPendingDrafts', num(patch.maxPendingDrafts, 1, 50));
   set('monthlyBudgetUsd', num(patch.monthlyBudgetUsd, 0, 1000));
   if (typeof patch.focus === 'string') next.focus = patch.focus.slice(0, 500);
+  if (typeof patch.redditUser === 'string') next.redditUser = patch.redditUser.replace(/^\/?(u\/|user\/)?/i, '').replace(/[^A-Za-z0-9_-]/g, '').slice(0, 40);
   if (patch.autonomy && ['approve', 'auto'].includes(patch.autonomy.mastodon)) {
     next.autonomy = { ...cur.autonomy, mastodon: patch.autonomy.mastodon, reddit: 'approve' };
   }

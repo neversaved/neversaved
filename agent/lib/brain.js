@@ -74,11 +74,11 @@ const common = () => ({
 });
 
 // ---------------------------------------------------------------- research
-async function research({ focus, history, today, meter }) {
+async function research({ focus, history, today, only, meter }) {
   const messages = [{
     role: 'user',
     content: `Today is ${today}. Find the best few places to mention NeverSaved this week.
-
+${only === 'reddit' ? 'This run is Reddit-only: look only for Reddit threads and subreddits (skip Mastodon, Hacker News and Product Hunt). The team member does not know Reddit and needs to be told WHERE to post, so list a few candidate subreddits even if promotion is only allowed in a weekly thread — note each one\'s self-promotion rule — and remember that posting to their own profile is always allowed as a safe default.\n' : ''}
 Look for:
 1. Recent Reddit threads (last ~2 weeks) where people ask for a private / no-account / disappearing /
    encrypted way to chat or share something once, in communities whose rules allow a maker to answer.
@@ -149,17 +149,30 @@ const DRAFT_SCHEMA = {
   },
 };
 
-async function draft({ notes, max, meter }) {
+async function draft({ notes, max, only, meter }) {
   const msg = await anthropic().beta.messages.create({
     ...common(),
     max_tokens: 16000,
     output_config: { effort: 'high', format: { type: 'json_schema', schema: DRAFT_SCHEMA } },
     messages: [{
       role: 'user',
-      content: `From these research notes, write at most ${max} drafts, best first. Only places the notes show
+      content: (only === 'reddit'
+        ? `From these research notes, write ${Math.min(max, 3)} Reddit options for the team to post by hand, best first.
+The team member doesn't know Reddit, so this is guidance on WHERE to post, not only the text. Rules:
+- Every option is platform "reddit". For a subreddit, put its name (no "r/") in "target"; summarise that
+  subreddit's self-promotion rule in "rulesCheck" with a plain verdict: "OK to post", "only in the weekly
+  promo thread" (say which), or "needs a mod's OK first". Never claim a rule allows something it doesn't.
+- Make at least one option a post to the team's OWN Reddit profile: leave "target" empty, and in "rationale"
+  say it's the safe default that always works while they learn which subreddits fit. (A reply option must
+  still have a real thread URL in "replyToUrl".)
+- Each "body" says plainly it's from the NeverSaved team, names an honest limit, and contains {{LINK}} exactly
+  once (it becomes a tracked link to ${SITE}). Give a clear "title" for every post.
+- Prefer subreddits the notes actually checked. If the notes found no clearly-allowed subreddit, still give
+  the profile option plus 1–2 subreddits worth checking, each with its rule verdict so they can decide.`
+        : `From these research notes, write at most ${max} drafts, best first. Only places the notes show
 are allowed by their rules. Each body says plainly that it's from the NeverSaved team, and contains {{LINK}}
 exactly once (it becomes a tracked link to ${SITE}). Mastodon bodies stay under 480 characters including
-the link. Reddit replies answer the person's actual question first.
+the link. Reddit replies answer the person's actual question first.`) + `
 
 Research notes:
 ${notes}`,

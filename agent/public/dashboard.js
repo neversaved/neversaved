@@ -22,6 +22,15 @@
   };
   const place = (d) => ({ reddit: d.target ? `Reddit r/${d.target}` : 'Reddit', mastodon: 'Mastodon', hackernews: 'Hacker News', producthunt: 'Product Hunt' }[d.platform]);
   const MANUAL_SUBMIT = { hackernews: 'https://news.ycombinator.com/submit', producthunt: 'https://www.producthunt.com/posts/new' };
+  // Where to open to post a manual draft by hand. Reddit depends on the subreddit; a no-subreddit post
+  // goes to your own profile when we know your handle (replies open the thread instead).
+  const submitUrl = (d) => {
+    if (d.platform !== 'reddit') return MANUAL_SUBMIT[d.platform] || '';
+    if (d.kind === 'reply') return '';
+    if (d.target) return `https://www.reddit.com/r/${d.target}/submit`;
+    const u = S.settings.redditUser;
+    return u ? `https://www.reddit.com/user/${u}/submit` : 'https://www.reddit.com/submit';
+  };
 
   async function api(path, body) {
     const res = await fetch(`api/${path}`, body === undefined ? { cache: 'no-store' } : {
@@ -40,6 +49,7 @@
     pill.className = `pill ${paused ? 'off' : 'on'}`;
     $('#btn-pause').textContent = paused ? 'Resume' : 'Pause';
     $('#btn-run').disabled = S.running;
+    $('#btn-reddit').disabled = S.running;
 
     const t = S.days[0] || { visits: 0, rooms: 0, joins: 0 };
     const week = S.days.slice(0, 7).reduce((a, d) => ({ visits: a.visits + d.visits, rooms: a.rooms + d.rooms }), { visits: 0, rooms: 0 });
@@ -86,7 +96,10 @@
   function draftCard(d) {
     const n = $('#draft-tpl').content.firstElementChild.cloneNode(true);
     n.dataset.id = d.id;
-    const manual = !['reddit', 'mastodon'].includes(d.platform) || (d.platform === 'mastodon' && d.kind === 'reply');
+    // Manual = no posting API: other platforms, Mastodon replies, and Reddit until its API is connected.
+    const manual = !['reddit', 'mastodon'].includes(d.platform)
+      || (d.platform === 'mastodon' && d.kind === 'reply')
+      || (d.platform === 'reddit' && !S.configured.reddit);
     $('.meta', n).append(...[
       el('span', { class: 'tag', text: place(d) }),
       el('span', { text: d.kind === 'reply' ? 'reply' : 'new post' }),
@@ -99,6 +112,14 @@
     const title = $('.title', n);
     if (d.title || (d.kind === 'post' && d.platform !== 'mastodon')) title.value = d.title; else title.hidden = true;
     $('.body', n).value = d.body;
+    // Reddit: show where to post and the rule verdict up front — that's the guidance you need.
+    if (d.platform === 'reddit') {
+      const venue = d.kind === 'reply' ? 'reply to the linked thread' : d.target ? `r/${d.target}` : 'your own Reddit profile';
+      const where = $('.where', n);
+      where.hidden = false;
+      where.append(el('b', { text: `Where to post: ${venue}` }));
+      if (d.rulesCheck) where.append(` — ${d.rulesCheck}`);
+    }
     $('.why', n).textContent = d.rationale;
     $('.rules', n).textContent = d.rulesCheck ? `Rules: ${d.rulesCheck}` : '';
     $('.sources', n).append(...d.sources.map((s) => el('li', {}, link(s))));
@@ -130,9 +151,10 @@
     if (d.error) actions.append(el('span', { class: 'err', text: d.error }));
     if (d.status === 'pending') {
       if (manual) {
+        const openUrl = submitUrl(d);
         actions.append(
           act('Copy text', async () => { await save(); await navigator.clipboard.writeText([title.value, $('.body', n).value].filter(Boolean).join('\n\n')); }),
-          MANUAL_SUBMIT[d.platform] ? link(MANUAL_SUBMIT[d.platform], 'Open submit page') : (d.replyToUrl ? link(d.replyToUrl, 'Open thread') : null),
+          openUrl ? link(openUrl, 'Open submit page') : (d.replyToUrl ? link(d.replyToUrl, 'Open thread') : null),
           act('Mark posted', async () => { await save(); const url = prompt('Link to your post (optional):') || ''; await api(`drafts/${d.id}/posted`, { url }); }, 'primary'),
         );
       } else {
@@ -227,6 +249,11 @@
   $('#btn-run').addEventListener('click', async () => {
     $('#btn-run').disabled = true;
     try { await api('run', {}); } catch (err) { alert(err.message); }
+    setTimeout(refresh, 800);
+  });
+  $('#btn-reddit').addEventListener('click', async () => {
+    $('#btn-reddit').disabled = true;
+    try { await api('run', { only: 'reddit' }); } catch (err) { alert(err.message); }
     setTimeout(refresh, 800);
   });
   $('#settings').addEventListener('submit', async (e) => {

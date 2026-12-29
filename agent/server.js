@@ -77,7 +77,8 @@ function safeForAuto(d) {
   return links.length === 1 && links[0] === d.link && !/@\w/.test(d.body) && d.body.length <= MASTODON_MAX;
 }
 
-async function runResearch(trigger) {
+async function runResearch(trigger, opts = {}) {
+  const only = Object.hasOwn(PREFIX, opts.only) ? opts.only : null; // a platform-focused run (e.g. Reddit only)
   if (running) return { ok: false, why: 'A run is already going.' };
   const s = store.settings();
   if (!process.env.ANTHROPIC_API_KEY) return { ok: false, why: 'No ANTHROPIC_API_KEY in the secrets file.' };
@@ -93,13 +94,31 @@ async function runResearch(trigger) {
     return { ok: false, why: 'Approval queue is full. Approve or reject some drafts first.' };
   }
   running = true;
-  store.log('research', `Research started (${trigger}).`);
+  store.log('research', `Research started (${trigger}${only ? ', ' + only + ' only' : ''}).`);
   const meter = { usd: 0 };
   try {
-    const r = await brain.research({ focus: s.focus, history: historyText(), today: stats.dayKey(), meter });
+    const r = await brain.research({ focus: s.focus, history: historyText(), today: stats.dayKey(), only, meter });
     if (!r.notes) throw new Error('No research notes came back.');
-    const d = await brain.draft({ notes: r.notes, max: Math.min(room, 6), meter });
-    const fresh = d.drafts.map(normalize).filter(Boolean);
+    const d = await brain.draft({ notes: r.notes, max: Math.min(room, 6), only, meter });
+    let fresh = d.drafts.map(normalize).filter(Boolean);
+    if (only) fresh = fresh.filter((x) => x.platform === only); // keep a focused run on-topic
+    // A Reddit-only run must always hand you something: if nothing passed, fall back to a safe
+    // intro you can post to your own profile (always allowed) while you pick a subreddit.
+    if (only === 'reddit' && fresh.length === 0) {
+      const safe = normalize({
+        platform: 'reddit', kind: 'post', target: '',
+        title: 'NeverSaved: a no-account browser chat that keeps nothing',
+        body: `I help build NeverSaved, a free, open-source browser chat. No account, no app: you open a room, share a link, and it's gone when everyone leaves. Messages, photos and voice notes are end-to-end encrypted in your browser — the server only relays scrambled data and wipes rooms from memory 5 minutes after the last person leaves.
+
+Honest limits: it's new and not audited, it can't stop screenshots, and everyone in a room has to trust each other. For ongoing chats with saved contacts, Signal is a better fit.
+
+Open source (AGPL-3.0): {{LINK}}`,
+        rationale: 'Safe default: post this to your own Reddit profile (always allowed) while you get a feel for which subreddits fit. To post in a subreddit, read its self-promotion rule first.',
+        rulesCheck: 'Your own profile always allows this. For a subreddit, check the sidebar/rules for self-promotion before posting (r/privacy, r/privacytoolsIO, r/opensource are worth a look — many only allow maker posts in a weekly thread).',
+        risk: 'low', sources: [],
+      });
+      if (safe) fresh = [safe];
+    }
     const autoMasto = s.autonomy.mastodon === 'auto' && connectors.configured().mastodon && (await connectors.mastodonIsBot().catch(() => false));
     for (const x of fresh) {
       if (autoMasto && x.platform === 'mastodon' && x.kind === 'post' && x.risk === 'low' && safeForAuto(x)) {
@@ -197,7 +216,7 @@ async function doChecks() {
     out.claude = r.ok ? { state: 'ok', text: `Connected (${brain.MODEL})` } : r.ok === false ? { state: 'bad', text: 'Not working', fix: r.why } : { state: 'warn', text: 'Couldn\'t check', fix: r.why };
   }
   const ready = connectors.configured();
-  if (!ready.reddit) out.reddit = { state: 'off', text: 'Not set up (optional)', fix: 'Create the official Reddit account and a "script" app, then add the four REDDIT_ lines to the secrets file.' };
+  if (!ready.reddit) out.reddit = { state: 'off', text: 'Posting by hand (no API)', fix: 'Reddit drafts come with "Copy text" and "Mark posted" — post them yourself. Set up a "script" app and the four REDDIT_ lines only if you want the agent to post approved Reddit drafts for you.' };
   else {
     try { await connectors.checkReddit(); out.reddit = { state: 'ok', text: `Signed in as u/${process.env.REDDIT_USERNAME}` }; }
     catch (err) { out.reddit = { state: 'bad', text: 'Sign-in failed', fix: `${err.message}. Check the REDDIT_ lines in the secrets file (app id, secret, user name, password).` }; }
@@ -343,7 +362,7 @@ async function handleApi(req, res, p) {
     return json(res, 200, { ok: true });
   }
   if (p === '/api/run') {
-    runResearch('by you'); // runs in the background; the dashboard polls
+    runResearch('by you', { only: body.only }); // runs in the background; the dashboard polls
     return json(res, 202, { ok: true });
   }
   const m = p.match(/^\/api\/drafts\/([a-z0-9]{1,16})\/(approve|reject|edit|posted|retry)$/);
@@ -364,7 +383,10 @@ async function handleApi(req, res, p) {
     store.log('edit', `You edited [${d.ref}].`, { draft: draftId });
   } else if (action === 'approve') {
     if (d.status !== 'pending') return json(res, 409, { error: 'state' });
-    if (!AUTO_PLATFORMS.includes(d.platform) || (d.platform === 'mastodon' && d.kind === 'reply')) {
+    // Manual when there's no posting API for it: other platforms, Mastodon replies, and Reddit
+    // whenever the Reddit API isn't connected (you post those by hand, then "Mark posted").
+    const redditManual = d.platform === 'reddit' && !connectors.configured().reddit;
+    if (!AUTO_PLATFORMS.includes(d.platform) || (d.platform === 'mastodon' && d.kind === 'reply') || redditManual) {
       return json(res, 400, { error: 'manual', why: 'Post this one yourself, then press "Mark posted".' });
     }
     store.updateDraft(draftId, (x) => { x.status = 'approved'; x.approvedBy = 'you'; });

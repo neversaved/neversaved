@@ -37,6 +37,12 @@ test('settings start paused; Reddit can never be set to auto', () => {
   store.saveSettings({ autonomy: { mastodon: 'approve' } });
 });
 
+test('the Reddit handle setting is cleaned to a bare username', () => {
+  assert.strictEqual(store.saveSettings({ redditUser: '/u/NeverSavedChat' }).redditUser, 'NeverSavedChat');
+  assert.strictEqual(store.saveSettings({ redditUser: 'user/Never Saved!Chat' }).redditUser, 'NeverSavedChat');
+  store.saveSettings({ redditUser: '' });
+});
+
 test('drafts get a tracked link and a ref tag; bad drafts are dropped', () => {
   const d = app.normalize({ platform: 'reddit', target: 'r/privacy', kind: 'post', replyToUrl: '', title: 'We made a chat', body: 'Hi, I help build NeverSaved: {{LINK}}', rationale: '', rulesCheck: '', risk: 'low', sources: ['https://x.example', 'javascript:alert(1)'] });
   assert.match(d.ref, /^rd-[a-z0-9]+$/);
@@ -79,20 +85,26 @@ test('dashboard: writes need the custom header and same origin', async () => {
 test('dashboard: approve, manual platforms, edit, reject, and the log', async () => {
   const r = app.normalize({ platform: 'reddit', target: 'privacy', kind: 'post', title: 't', body: 'b {{LINK}}', risk: 'low' });
   const h = app.normalize({ platform: 'hackernews', kind: 'post', title: 'Show HN', body: 'b {{LINK}}', risk: 'low' });
-  store.saveDrafts([...store.drafts(), r, h]);
+  const m = app.normalize({ platform: 'mastodon', kind: 'post', body: 'b {{LINK}}', risk: 'low' });
+  store.saveDrafts([...store.drafts(), r, h, m]);
 
   assert.strictEqual((await post(`drafts/${h.id}/approve`, {})).status, 400); // HN has no posting API: you post it
   assert.strictEqual((await post(`drafts/${h.id}/posted`, { url: 'https://news.ycombinator.com/item?id=1' })).status, 200);
+  // Reddit with no API connected is manual too: approve is refused, you post it and mark it.
+  assert.strictEqual((await post(`drafts/${r.id}/approve`, {})).status, 400);
   assert.strictEqual((await post(`drafts/${r.id}/edit`, { body: 'edited {{x}}' })).status, 200);
-  assert.strictEqual((await post(`drafts/${r.id}/approve`, {})).status, 200);
-  assert.strictEqual((await post(`drafts/${r.id}/approve`, {})).status, 409);
-  assert.strictEqual((await post(`drafts/${r.id}/reject`, {})).status, 200);
+  assert.strictEqual((await post(`drafts/${r.id}/posted`, { url: 'https://www.reddit.com/r/privacy/comments/z/' })).status, 200);
+  // Mastodon posts have a posting API: approve queues them, re-approve conflicts, reject works.
+  assert.strictEqual((await post(`drafts/${m.id}/approve`, {})).status, 200);
+  assert.strictEqual((await post(`drafts/${m.id}/approve`, {})).status, 409);
+  assert.strictEqual((await post(`drafts/${m.id}/reject`, {})).status, 200);
 
   const s = await (await fetch(`${base}/api/state`)).json();
   const byId = Object.fromEntries(s.drafts.map((d) => [d.id, d]));
   assert.strictEqual(byId[h.id].status, 'posted');
-  assert.strictEqual(byId[r.id].status, 'rejected');
+  assert.strictEqual(byId[r.id].status, 'posted');
   assert.strictEqual(byId[r.id].body, 'edited {{x}}');
+  assert.strictEqual(byId[m.id].status, 'rejected');
   assert.ok(s.log.some((e) => e.kind === 'approve') && s.log.some((e) => e.kind === 'reject'));
   assert.strictEqual(JSON.stringify(s).includes('REDDIT_PASSWORD'), false);
 });
@@ -101,6 +113,12 @@ test('research refuses to run without a Claude key', async () => {
   const out = await app.runResearch('test');
   assert.strictEqual(out.ok, false);
   assert.match(out.why, /ANTHROPIC_API_KEY/);
+});
+
+test('a Reddit-only run is accepted (no key: it bails quietly in the background)', async () => {
+  assert.strictEqual((await post('run', { only: 'reddit' })).status, 202);
+  const out = await app.runResearch('test', { only: 'reddit' });
+  assert.strictEqual(out.ok, false); // no key in the test env
 });
 
 test('one post per place: same thread or subreddit within 30 days is a duplicate', () => {

@@ -13,6 +13,7 @@
   <div class="status">
     <span id="state-pill" class="pill">…</span>
     <button id="btn-pause" type="button">…</button>
+    <button id="btn-reddit" type="button" title="Research Reddit and draft a post you can copy and post by hand">Draft a Reddit post</button>
     <button id="btn-run" type="button" class="primary">Research now</button>
   </div>
 </header>
@@ -54,6 +55,7 @@
           <p class="hint">Always waits for your approval.</p>
           <label>Posts per day <input name="perDay.reddit" type="number" min="0" max="10"></label>
           <label>Minutes between posts <input name="minGapMinutes.reddit" type="number" min="30" max="1440"></label>
+          <label>Your Reddit username, for "post to your profile" links: u/<input name="redditUser" type="text" maxlength="40" placeholder="NeverSavedChat"></label>
         </fieldset>
         <fieldset>
           <legend>Mastodon</legend>
@@ -76,6 +78,7 @@
 <template id="draft-tpl">
   <article class="draft">
     <div class="meta"></div>
+    <p class="where" hidden></p>
     <input class="title" maxlength="300" placeholder="Title">
     <textarea class="body" rows="7"></textarea>
     <label class="imgpick" hidden>Image with the post
