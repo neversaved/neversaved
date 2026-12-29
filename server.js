@@ -31,6 +31,7 @@ const JOIN_TIMEOUT_MS = 10 * 1000;         // a socket must join or resume withi
 const MIN_SEATS = 1;
 const MAX_SEATS = 50;
 const MAX_ROOMS = 5000;
+const MAX_SOCKETS = 20000;               // backstop against WebSocket connection-exhaustion
 const MAX_FRAME_BYTES = 1600 * 1024;     // big enough for one encrypted photo
 const MAX_CIPHERTEXT_CHARS = 12000;      // text messages
 const MAX_IMAGE_CHARS = 1500000;         // encrypted photo (~1.1 MB of image)
@@ -636,6 +637,7 @@ function handleCreate(req, res) {
   if (n > CREATE_LIMIT) return json(res, 429, { error: 'slow' });
   if (rooms.size >= MAX_ROOMS) return json(res, 503, { error: 'full' });
 
+  req.on('error', () => {}); // a client that aborts mid-request must not throw
   let body = '';
   req.on('data', (c) => {
     body += c;
@@ -742,6 +744,10 @@ server.on('upgrade', (req, socket, head) => {
     socket.write('HTTP/1.1 403 Forbidden\r\n\r\n');
     return socket.destroy();
   }
+  if (wss.clients.size >= MAX_SOCKETS) { // refuse new sockets past the cap instead of exhausting memory/FDs
+    socket.write('HTTP/1.1 503 Service Unavailable\r\n\r\n');
+    return socket.destroy();
+  }
   wss.handleUpgrade(req, socket, head, (ws) => {
     ws.addrKey = sha(rateSalt + clientAddr(req)); // hashed with a rotating salt; the address itself isn't kept
     wss.emit('connection', ws);
@@ -797,6 +803,12 @@ setInterval(() => {
     ws.ping();
   }
 }, 20000).unref();
+
+// Slowloris hardening: bound how long the headers, then the whole request, may take to arrive.
+// Malformed requests are left to Node's default clientError handling, which already replies with a
+// minimal 400/408/431 (no internal detail) and destroys the socket — stronger than a custom half-close.
+server.headersTimeout = 15000;
+server.requestTimeout = 20000;
 
 server.listen(PORT, HOST, () => {
   // The only thing this server ever prints.
